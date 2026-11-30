@@ -1,6 +1,7 @@
 """Structures de données communes aux lecteurs et au moteur."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from pathlib import Path
 
 
 @dataclass(frozen=True)
@@ -17,3 +18,15 @@ class Fragment:
     page: int | None = None
     feuille: str | None = None
     cellule: str | None = None
+
+
+@dataclass
+class Resultat:
+    """Un fichier trouvé, avec les passages qui correspondent à la recherche.
+
+    Première version : ce modèle évoluera avec la recherche dans le contenu.
+    """
+
+    chemin: Path
+    passages: list[Fragment] = field(default_factory=list)
+    score: float = 0.0

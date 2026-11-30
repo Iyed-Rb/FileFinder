@@ -3,7 +3,7 @@
 import argparse
 from pathlib import Path
 
-from filefinder.filtres import filtrer_extension, filtrer_nom
+from filefinder.filtres import FiltreExtension, FiltreNom, appliquer_filtres
 from filefinder.parcours import scanner_dossier
 
 
@@ -39,17 +39,13 @@ def main():
     if not args.dossier.is_dir():
         parser.error(f"Dossier introuvable ou invalide : {args.dossier}")
 
-    fichiers = scanner_dossier(args.dossier)
-
+    filtres = []
     if args.extension:
-        fichiers = filtrer_extension(fichiers, [args.extension])
-
+        filtres.append(FiltreExtension([args.extension]))
     if args.nom:
-        fichiers = filtrer_nom(
-            fichiers,
-            args.nom,
-            exact=args.exact,
-        )
+        filtres.append(FiltreNom(args.nom, exact=args.exact))
+
+    fichiers = appliquer_filtres(scanner_dossier(args.dossier), filtres)
 
     for fichier in fichiers:
         print(fichier)

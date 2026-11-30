@@ -23,9 +23,11 @@ Ce qui est fait :
 - parcours d'un dossier et de ses sous-dossiers
 - filtre par extension (une ou plusieurs) et par nom (partiel ou exact, sans tenir compte des majuscules)
 - filtres par taille et par date de modification : ils sont écrits, mais pas encore branchés dans la ligne de commande
+- le code est orienté objet : une classe `Filtre` et une classe `Lecteur`, dont héritent les filtres et les lecteurs
 - une classe `Fragment` que tous les lecteurs de fichiers renvoient
+- une première version de la classe `Resultat` (un fichier trouvé et ses passages)
 - une première version des lecteurs texte et PDF
-- des tests automatiques pour les filtres d'extension, de nom et de taille
+- des tests automatiques pour les filtres, les lecteurs, les modèles et la ligne de commande
 
 Ce qui reste à faire :
 - les autres options de la ligne de commande
@@ -54,6 +56,8 @@ Quelques exemples :
 Pour lancer les tests :
 
     python -m pytest
+    python -m pytest tests/filtres                 # un dossier
+    python -m pytest tests/test_cli.py             # un fichier
 
 ## Organisation du code
 
@@ -61,16 +65,25 @@ Pour lancer les tests :
     filefinder/
       cli.py              arguments du terminal et affichage
       parcours.py         exploration des dossiers
-      filtres.py          filtres sur les fichiers
-      modeles.py          la classe Fragment
+      filtres.py          la classe Filtre et ses sous-classes (extension, nom, taille, date)
+      modeles.py          les classes Fragment et Resultat
       contenu.py          recherche dans le contenu (à développer)
-      lecteurs/           un lecteur par format de fichier
-    tests/                tests automatiques
+      lecteurs/
+        base.py           la classe abstraite Lecteur
+        texte.py          LecteurTexte
+        pdf.py            LecteurPdf
+    tests/                même découpage que le code
+      conftest.py         fichiers de test créés à la volée (dossier, .txt, .pdf)
+      filtres/            un fichier de test par filtre
+      lecteurs/           un fichier de test par lecteur
+      test_modeles.py
+      test_cli.py
     exemples/             fichiers d'exemple
 
 ## Comment on lit le contenu des fichiers
 
-Chaque lecteur fait la même chose : il lit un fichier et renvoie une liste d'objets de la
+Chaque lecteur hérite de la classe abstraite `Lecteur`. Il indique les extensions qu'il
+gère (`extensions`) et sa méthode `lire_fragments(chemin)` renvoie une liste d'objets de la
 classe `Fragment`. Un `Fragment` est un petit morceau de texte avec sa position. Par exemple,
 une ligne pour un fichier texte, ou une page pour un PDF. Un lecteur ne cherche rien et
 n'affiche rien, il lit seulement.
@@ -85,7 +98,12 @@ Pour l'instant, on a gardé :
 - la recherche directe dans les fichiers, avant l'index ;
 - des lecteurs qui renvoient tous des `Fragment`.
 
-La classe `Fragment` et les filtres peuvent encore être modifiés si on découvre qu'il
+De la même façon, chaque filtre hérite de la classe abstraite `Filtre` et répond à une seule
+question avec `accepte(chemin)` : est-ce qu'on garde ce fichier ? Ses paramètres sont donnés
+à la création, par exemple `FiltreNom("cours", exact=False)`. `appliquer_filtres` garde les
+fichiers acceptés par tous les filtres.
+
+Les classes `Fragment` et `Resultat` et les filtres peuvent encore être modifiés si on découvre qu'il
 manque quelque chose en avançant.
 
 ## À discuter et à décider

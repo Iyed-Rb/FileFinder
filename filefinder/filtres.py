@@ -1,92 +1,105 @@
+"""Filtres sur les fichiers : chaque filtre dit s'il garde un chemin ou non."""
+
+from abc import ABC, abstractmethod
 from datetime import date
+from pathlib import Path
 
 
+class Filtre(ABC):
+    @abstractmethod
+    def accepte(self, chemin: Path) -> bool:
+        """Renvoie True si le fichier passe le filtre."""
 
-def filtrer_extension(fichiers, extensions):
-    """Filtre les fichiers selon une ou plusieurs extensions."""
-    extensions = {
-        "." + extension.lower().lstrip(".")
-        for extension in extensions
-    }
 
+def appliquer_filtres(fichiers: list[Path], filtres: list[Filtre]) -> list[Path]:
+    """Garde les fichiers acceptés par tous les filtres, dans le même ordre."""
     return [
         fichier
         for fichier in fichiers
-        if fichier.suffix.lower() in extensions
+        if all(filtre.accepte(fichier) for filtre in filtres)
     ]
 
 
-def filtrer_nom(fichiers, nom, exact=False):
-    nom = nom.casefold()
-    resultats = []
+class FiltreExtension(Filtre):
+    """Une ou plusieurs extensions, avec ou sans point, sans tenir compte des majuscules.
 
-    for fichier in fichiers:
-        nom_fichier = fichier.name.casefold()
+    Avec une liste vide, aucun fichier n'est accepté.
+    """
 
-        if exact:
-            correspond = nom_fichier == nom
-        else:
-            correspond = nom in nom_fichier
+    def __init__(self, extensions: list[str]):
+        self.extensions = {
+            "." + extension.lower().lstrip(".")
+            for extension in extensions
+        }
 
-        if correspond:
-            resultats.append(fichier)
-
-    return resultats
+    def accepte(self, chemin: Path) -> bool:
+        return chemin.suffix.lower() in self.extensions
 
 
+class FiltreNom(Filtre):
+    """Texte contenu dans le nom du fichier, ou nom complet si exact=True."""
 
-def filtrer_taille(fichiers, taille_min=None, taille_max=None):
-    """Filtre les fichiers par taille en octets, bornes incluses."""
-    if taille_min is not None and taille_min < 0:
-        raise ValueError("La taille minimale doit être positive ou nulle.")
+    def __init__(self, nom: str, exact: bool = False):
+        self.nom = nom.casefold()
+        self.exact = exact
 
-    if taille_max is not None and taille_max < 0:
-        raise ValueError("La taille maximale doit être positive ou nulle.")
+    def accepte(self, chemin: Path) -> bool:
+        nom_fichier = chemin.name.casefold()
 
-    if (
-        taille_min is not None
-        and taille_max is not None
-        and taille_min > taille_max
-    ):
-        raise ValueError("La taille minimale dépasse la taille maximale.")
-
-    resultats = []
-
-    for fichier in fichiers:
-        taille = fichier.stat().st_size
-
-        if taille_min is not None and taille < taille_min:
-            continue
-
-        if taille_max is not None and taille > taille_max:
-            continue
-
-        resultats.append(fichier)
-
-    return resultats
+        if self.exact:
+            return nom_fichier == self.nom
+        return self.nom in nom_fichier
 
 
+class FiltreTaille(Filtre):
+    """Taille en octets, bornes incluses."""
 
-def filtrer_date_modification(fichiers, date_min=None, date_max=None):
-    """Filtre par date de modification, bornes incluses."""
-    if (
-        date_min is not None
-        and date_max is not None
-        and date_min > date_max
-    ):
-        raise ValueError("La date minimale dépasse la date maximale.")
+    def __init__(self, taille_min: int | None = None, taille_max: int | None = None):
+        if taille_min is not None and taille_min < 0:
+            raise ValueError("La taille minimale doit être positive ou nulle.")
 
-    resultats = []
+        if taille_max is not None and taille_max < 0:
+            raise ValueError("La taille maximale doit être positive ou nulle.")
 
-    for fichier in fichiers:
-        date_modification = date.fromtimestamp(fichier.stat().st_mtime)
+        if (
+            taille_min is not None
+            and taille_max is not None
+            and taille_min > taille_max
+        ):
+            raise ValueError("La taille minimale dépasse la taille maximale.")
 
-        if date_min is not None and date_modification < date_min:
-            continue
+        self.taille_min = taille_min
+        self.taille_max = taille_max
 
-        if date_max is not None and date_modification > date_max:
-            continue
+    def accepte(self, chemin: Path) -> bool:
+        taille = chemin.stat().st_size
 
-        resultats.append(fichier)
+        if self.taille_min is not None and taille < self.taille_min:
+            return False
+        if self.taille_max is not None and taille > self.taille_max:
+            return False
+        return True
 
-    return resultats
+
+class FiltreDate(Filtre):
+    """Date de modification (au jour près), bornes incluses."""
+
+    def __init__(self, date_min: date | None = None, date_max: date | None = None):
+        if (
+            date_min is not None
+            and date_max is not None
+            and date_min > date_max
+        ):
+            raise ValueError("La date minimale dépasse la date maximale.")
+
+        self.date_min = date_min
+        self.date_max = date_max
+
+    def accepte(self, chemin: Path) -> bool:
+        date_modification = date.fromtimestamp(chemin.stat().st_mtime)
+
+        if self.date_min is not None and date_modification < self.date_min:
+            return False
+        if self.date_max is not None and date_modification > self.date_max:
+            return False
+        return True
