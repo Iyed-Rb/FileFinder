@@ -52,7 +52,10 @@ class FiltreNom(Filtre):
 
 
 class FiltreTaille(Filtre):
-    """Taille en octets, bornes incluses."""
+    """Taille en octets, bornes incluses.
+
+    Un fichier dont on ne peut pas lire les informations (absent, sans droit) est refusé.
+    """
 
     def __init__(self, taille_min: int | None = None, taille_max: int | None = None):
         if taille_min is not None and taille_min < 0:
@@ -72,7 +75,10 @@ class FiltreTaille(Filtre):
         self.taille_max = taille_max
 
     def accepte(self, chemin: Path) -> bool:
-        taille = chemin.stat().st_size
+        try:
+            taille = chemin.stat().st_size
+        except OSError:
+            return False
 
         if self.taille_min is not None and taille < self.taille_min:
             return False
@@ -82,7 +88,10 @@ class FiltreTaille(Filtre):
 
 
 class FiltreDate(Filtre):
-    """Date de modification (au jour près), bornes incluses."""
+    """Date de modification (au jour près), bornes incluses.
+
+    Un fichier dont on ne peut pas lire les informations (absent, sans droit) est refusé.
+    """
 
     def __init__(self, date_min: date | None = None, date_max: date | None = None):
         if (
@@ -96,7 +105,11 @@ class FiltreDate(Filtre):
         self.date_max = date_max
 
     def accepte(self, chemin: Path) -> bool:
-        date_modification = date.fromtimestamp(chemin.stat().st_mtime)
+        try:
+            horodatage = chemin.stat().st_mtime
+        except OSError:
+            return False
+        date_modification = date.fromtimestamp(horodatage)
 
         if self.date_min is not None and date_modification < self.date_min:
             return False

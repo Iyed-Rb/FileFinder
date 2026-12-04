@@ -1,10 +1,27 @@
 """Lit les arguments du terminal et affiche les fichiers trouvés."""
 
 import argparse
+from datetime import date, datetime
 from pathlib import Path
 
-from filefinder.filtres import FiltreExtension, FiltreNom, appliquer_filtres
+from filefinder.filtres import (
+    FiltreDate,
+    FiltreExtension,
+    FiltreNom,
+    FiltreTaille,
+    appliquer_filtres,
+)
 from filefinder.parcours import scanner_dossier
+
+
+def lire_date(texte: str) -> date:
+    """Transforme "AAAA-MM-JJ" en date, ou lève ValueError avec un message lisible."""
+    try:
+        return datetime.strptime(texte, "%Y-%m-%d").date()
+    except ValueError:
+        raise ValueError(
+            f"Date invalide : {texte} (format attendu : AAAA-MM-JJ)"
+        ) from None
 
 
 def main():
@@ -19,7 +36,8 @@ def main():
     )
     parser.add_argument(
         "--extension",
-        help="Extension à rechercher, exemple : .txt",
+        nargs="+",
+        help="Une ou plusieurs extensions à rechercher, exemple : .txt .pdf",
     )
     parser.add_argument(
         "--nom",
@@ -29,6 +47,24 @@ def main():
         "--exact",
         action="store_true",
         help="Rechercher le nom complet, extension comprise",
+    )
+    parser.add_argument(
+        "--taille-min",
+        type=int,
+        help="Taille minimale en octets (incluse)",
+    )
+    parser.add_argument(
+        "--taille-max",
+        type=int,
+        help="Taille maximale en octets (incluse)",
+    )
+    parser.add_argument(
+        "--apres",
+        help="Modifié ce jour-là ou après, format AAAA-MM-JJ",
+    )
+    parser.add_argument(
+        "--avant",
+        help="Modifié ce jour-là ou avant, format AAAA-MM-JJ",
     )
 
     args = parser.parse_args()
@@ -40,10 +76,20 @@ def main():
         parser.error(f"Dossier introuvable ou invalide : {args.dossier}")
 
     filtres = []
-    if args.extension:
-        filtres.append(FiltreExtension([args.extension]))
-    if args.nom:
-        filtres.append(FiltreNom(args.nom, exact=args.exact))
+    try:
+        if args.extension:
+            filtres.append(FiltreExtension(args.extension))
+        if args.nom:
+            filtres.append(FiltreNom(args.nom, exact=args.exact))
+        # "is not None" car 0 est une taille valide.
+        if args.taille_min is not None or args.taille_max is not None:
+            filtres.append(FiltreTaille(args.taille_min, args.taille_max))
+        if args.apres or args.avant:
+            date_min = lire_date(args.apres) if args.apres else None
+            date_max = lire_date(args.avant) if args.avant else None
+            filtres.append(FiltreDate(date_min, date_max))
+    except ValueError as erreur:
+        parser.error(str(erreur))
 
     fichiers = appliquer_filtres(scanner_dossier(args.dossier), filtres)
 

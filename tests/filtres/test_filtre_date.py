@@ -43,3 +43,7 @@ def test_filtre_date(fichiers_dates, date_min, date_max, jours_attendus):
 def test_bornes_inversees():
     with pytest.raises(ValueError):
         FiltreDate(date_min=date(2026, 2, 1), date_max=date(2026, 1, 1))
+
+
+def test_fichier_absent_refuse(tmp_path):
+    assert FiltreDate(date_min=date(2026, 1, 1)).accepte(tmp_path / "absent.txt") is False

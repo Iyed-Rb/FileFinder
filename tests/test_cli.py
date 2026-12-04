@@ -1,6 +1,8 @@
 """La ligne de commande de bout en bout : options, fichiers affichés et erreurs."""
 
+import os
 import sys
+from datetime import datetime
 
 import pytest
 
@@ -23,6 +25,11 @@ def lancer(monkeypatch, capsys, *arguments):
             id="extension",
         ),
         pytest.param(["--extension", "pdf"], ["Rapport.PDF"], id="extension-majuscules"),
+        pytest.param(
+            ["--extension", ".md", "pdf"],
+            ["notes.md", "Rapport.PDF"],
+            id="plusieurs-extensions",
+        ),
         pytest.param(
             ["--nom", "rapport"],
             ["Rapport.PDF", "archives/ancien_rapport.txt"],
@@ -61,3 +68,53 @@ def test_dossier_invalide(monkeypatch, capsys, tmp_path):
         lancer(monkeypatch, capsys, tmp_path / "inexistant")
 
     assert "Dossier introuvable ou invalide" in capsys.readouterr().err
+
+
+@pytest.fixture
+def dossier_tailles_dates(tmp_path):
+    """Trois fichiers : 10 octets le 1er janvier, 50 le 10, 100 le 20 (2026)."""
+    for nom, taille, jour in [("petit.txt", 10, 1), ("moyen.txt", 50, 10), ("grand.txt", 100, 20)]:
+        chemin = tmp_path / nom
+        chemin.write_text("a" * taille)
+        # Midi pour ne pas tomber sur un changement de jour selon le fuseau.
+        horodatage = datetime(2026, 1, jour, 12).timestamp()
+        os.utime(chemin, (horodatage, horodatage))
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    "options, attendus",
+    [
+        pytest.param(["--taille-min", "50"], ["moyen.txt", "grand.txt"], id="taille-min"),
+        pytest.param(["--taille-max", "50"], ["petit.txt", "moyen.txt"], id="taille-max"),
+        pytest.param(["--taille-min", "0"], ["petit.txt", "moyen.txt", "grand.txt"], id="taille-min-zero"),
+        pytest.param(["--apres", "2026-01-10"], ["moyen.txt", "grand.txt"], id="apres"),
+        pytest.param(["--avant", "2026-01-10"], ["petit.txt", "moyen.txt"], id="avant"),
+        pytest.param(
+            ["--taille-min", "20", "--avant", "2026-01-15"],
+            ["moyen.txt"],
+            id="taille-et-date",
+        ),
+    ],
+)
+def test_taille_et_date(monkeypatch, capsys, dossier_tailles_dates, options, attendus):
+    lignes = lancer(monkeypatch, capsys, dossier_tailles_dates, *options)
+
+    assert lignes == {str(dossier_tailles_dates / nom) for nom in attendus}
+
+
+@pytest.mark.parametrize(
+    "options, message",
+    [
+        pytest.param(["--taille-min", "-1"], "positive ou nulle", id="taille-negative"),
+        pytest.param(["--taille-min", "100", "--taille-max", "10"], "dépasse", id="tailles-inversees"),
+        pytest.param(["--apres", "2026-13-01"], "Date invalide : 2026-13-01", id="date-invalide"),
+        pytest.param(["--avant", "hier"], "AAAA-MM-JJ", id="date-mauvais-format"),
+        pytest.param(["--apres", "2026-02-01", "--avant", "2026-01-01"], "dépasse", id="dates-inversees"),
+    ],
+)
+def test_taille_et_date_invalides(monkeypatch, capsys, dossier_tailles_dates, options, message):
+    with pytest.raises(SystemExit):
+        lancer(monkeypatch, capsys, dossier_tailles_dates, *options)
+
+    assert message in capsys.readouterr().err

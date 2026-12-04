@@ -36,3 +36,7 @@ def test_taille_exacte(creer_fichier):
 def test_bornes_invalides(bornes):
     with pytest.raises(ValueError):
         FiltreTaille(**bornes)
+
+
+def test_fichier_absent_refuse(tmp_path):
+    assert FiltreTaille(taille_min=0).accepte(tmp_path / "absent.txt") is False
