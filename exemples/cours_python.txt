@@ -1,0 +1,18 @@
+Cours de Python - Listes et fonctions
+=====================================
+
+Python est un langage interprété, simple à lire.
+En Python, une liste s'écrit entre crochets : nombres = [1, 2, 3]
+Une liste est modifiable : append, pop, sort...
+
+On définit une fonction avec le mot-clé def :
+  def carre(x):
+      return x * x
+
+Python n'a pas de pointeur visible : tout est référence.
+Une fonction peut recevoir une liste et la modifier directement.
+
+La récursivité fonctionne en Python, mais la profondeur est limitée
+(environ 1000 appels par défaut).
+Les compréhensions de liste sont très utilisées en Python :
+  carres = [x * x for x in nombres]

@@ -1,0 +1,18 @@
+Cours d'algorithmique - Chapitre 3 : la récursivité
+====================================================
+
+Une fonction récursive est une fonction qui s'appelle elle-même.
+Toute récursivité doit avoir un cas de base, sinon elle ne s'arrête jamais.
+
+Exemple classique : la factorielle.
+  fact(0) = 1
+  fact(n) = n * fact(n - 1)
+
+La récursivité s'applique bien aux structures récursives,
+comme une liste chaînée ou un arbre binaire.
+Parcourir une liste de façon récursive : traiter la tête, puis le reste.
+
+Attention à la pile d'appels : une récursivité trop profonde la fait déborder.
+On peut souvent transformer une fonction récursive en boucle.
+
+Exercice : écrire une fonction qui calcule la longueur d'une liste.

@@ -1,9 +1,12 @@
 """Lit les arguments du terminal et affiche les fichiers trouvés."""
 
 import argparse
+import sys
 from datetime import date, datetime
 from pathlib import Path
 
+from filefinder.affichage import afficher_fichiers, afficher_resultats_contenu
+from filefinder.contenu import rechercher_contenu
 from filefinder.filtres import (
     FiltreDate,
     FiltreExtension,
@@ -66,11 +69,20 @@ def main():
         "--avant",
         help="Modifié ce jour-là ou avant, format AAAA-MM-JJ",
     )
+    parser.add_argument(
+        "--contenu",
+        metavar="TEXTE",
+        help="Texte à rechercher à l'intérieur des fichiers (.txt, .pdf)",
+    )
 
     args = parser.parse_args()
 
     if args.exact and not args.nom:
         parser.error("--exact nécessite --nom")
+
+    # Un texte vide serait trouvé dans toutes les lignes.
+    if args.contenu is not None and not args.contenu.strip():
+        parser.error("--contenu ne peut pas être vide")
 
     if not args.dossier.is_dir():
         parser.error(f"Dossier introuvable ou invalide : {args.dossier}")
@@ -93,5 +105,19 @@ def main():
 
     fichiers = appliquer_filtres(scanner_dossier(args.dossier), filtres)
 
-    for fichier in fichiers:
-        print(fichier)
+    # Hors terminal (redirection, tube, tests), on garde un chemin par ligne.
+    terminal = sys.stdout.isatty()
+
+    if args.contenu is not None:
+        # Les filtres d'abord, puis la recherche dans les fichiers restants.
+        resultats = rechercher_contenu(fichiers, args.contenu)
+        if terminal:
+            afficher_resultats_contenu(resultats, args.contenu, args.dossier)
+        else:
+            for resultat in resultats:
+                print(resultat.chemin)
+    elif terminal:
+        afficher_fichiers(fichiers, args.dossier)
+    else:
+        for fichier in fichiers:
+            print(fichier)

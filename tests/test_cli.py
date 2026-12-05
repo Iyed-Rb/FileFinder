@@ -118,3 +118,30 @@ def test_taille_et_date_invalides(monkeypatch, capsys, dossier_tailles_dates, op
         lancer(monkeypatch, capsys, dossier_tailles_dates, *options)
 
     assert message in capsys.readouterr().err
+
+
+def test_contenu_avec_extension(monkeypatch, capsys, tmp_path, creer_pdf):
+    (tmp_path / "a.txt").write_text("du python ici", encoding="utf-8")
+    (tmp_path / "b.txt").write_text("rien", encoding="utf-8")
+    (tmp_path / "c.md").write_text("python", encoding="utf-8")
+    creer_pdf("d.pdf", ["python"])
+
+    lignes = lancer(monkeypatch, capsys, tmp_path, "--contenu", "python", "--extension", ".txt")
+
+    # Le PDF contient le mot, mais le filtre d'extension l'écarte avant la recherche.
+    assert lignes == {str(tmp_path / "a.txt")}
+
+
+def test_contenu_ignore_pdf_corrompu(monkeypatch, capsys, dossier_exemple):
+    # Rapport.PDF n'est pas un vrai PDF : il doit être ignoré sans plantage.
+    lignes = lancer(monkeypatch, capsys, dossier_exemple, "--contenu", "contenu")
+
+    attendus = ["cours.txt", "archives/ancien.txt", "archives/ancien_rapport.txt"]
+    assert lignes == {str(dossier_exemple / nom) for nom in attendus}
+
+
+def test_contenu_vide(monkeypatch, capsys, dossier_exemple):
+    with pytest.raises(SystemExit):
+        lancer(monkeypatch, capsys, dossier_exemple, "--contenu", "  ")
+
+    assert "--contenu ne peut pas être vide" in capsys.readouterr().err

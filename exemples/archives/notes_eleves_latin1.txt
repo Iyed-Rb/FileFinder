@@ -1,0 +1,10 @@
+Notes de l'élève - semestre 1
+=============================
+
+Chaque élève doit rendre le TP sur la récursivité avant vendredi.
+L'élève qui termine en avance peut faire l'exercice bonus.
+Thème du bonus : une fonction récursive sur une liste chaînée.
+
+Remarque du professeur : bien réviser les pointeurs avant l'examen.
+Un élève absent doit rattraper la séance de Python.
+Ce fichier est enregistré en latin-1, pas en UTF-8.

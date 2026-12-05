@@ -1,0 +1,17 @@
+Cours de langage C - Les pointeurs
+==================================
+
+Un pointeur est une variable qui contient une adresse mémoire.
+On déclare un pointeur sur entier avec : int *p;
+L'opérateur & donne l'adresse d'une variable, l'opérateur * la déréférence.
+
+Passer un pointeur à une fonction permet de modifier la variable d'origine.
+Exemple : void echanger(int *a, int *b);
+
+Une liste chaînée en C : chaque maillon contient une valeur
+et un pointeur vers le maillon suivant.
+Le dernier pointeur vaut NULL.
+
+La récursivité existe aussi en C : une fonction peut s'appeler elle-même.
+Toujours libérer la mémoire avec free() pour éviter les fuites.
+Un pointeur libéré ne doit plus être utilisé.
