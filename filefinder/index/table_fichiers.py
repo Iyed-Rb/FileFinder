@@ -36,13 +36,22 @@ class TableFichiers:
             # Fichier absent ou sans droit : on l'ignore, comme les filtres.
             return None
 
-        identifiant = self.prochain_id
-        self.fichiers[identifiant] = InfosFichier(
-            chemin=chemin,
-            taille=informations.st_size,
-            date=informations.st_mtime,
-            extension=chemin.suffix.lower(),
+        return self.ajouter_infos(
+            InfosFichier(
+                chemin=chemin,
+                taille=informations.st_size,
+                date=informations.st_mtime,
+                extension=chemin.suffix.lower(),
+            )
         )
+
+    def ajouter_infos(self, infos: InfosFichier) -> int:
+        """Range des informations déjà connues (ex. lues dans un JSON), sans stat().
+
+        Renvoie l'id attribué.
+        """
+        identifiant = self.prochain_id
+        self.fichiers[identifiant] = infos
         self.prochain_id += 1
         return identifiant
 

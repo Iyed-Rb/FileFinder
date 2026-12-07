@@ -50,6 +50,23 @@ Exemples :
     python scanner.py exemples --nom cours
     python scanner.py exemples --taille-min 100 --apres 2026-01-01
 
+### Index
+
+Pour aller plus vite sur un gros dossier, on peut construire un index une fois :
+
+    python scanner.py exemples --indexer      # construit et sauvegarde l'index
+    python scanner.py exemples --reindexer    # supprime l'index et le reconstruit
+
+L'index est rangé dans `index/`, à la racine du projet (un fichier JSON par dossier,
+`<nom du dossier>_<6 caractères du md5 du chemin>.json`), jamais dans le dossier indexé.
+Ensuite, les recherches par extension, taille et date l'utilisent automatiquement ;
+`--nom` et `--contenu` ne l'utilisent pas encore. La dernière ligne indique la méthode
+et le temps, par exemple « 3 fichier(s) trouvé(s) (via l'index, 0,01 s) »
+(hors terminal, cette ligne part sur la sortie d'erreur).
+
+**L'index n'est pas mis à jour tout seul** : un fichier ajouté, supprimé ou modifié
+après `--indexer` n'est pris en compte qu'après `--reindexer`.
+
 Lancer les tests :
 
     python -m pytest

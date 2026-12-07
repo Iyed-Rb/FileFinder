@@ -29,14 +29,23 @@ class MoteurIndex:
             identifiant = self.table.ajouter(chemin)
             if identifiant is None:
                 continue  # fichier illisible : ignoré
+            self.indexer(identifiant)
 
-            infos = self.table.obtenir(identifiant)
-            self.index_extension.ajouter(infos.extension, identifiant)
-            self.index_taille.ajouter(infos.taille, identifiant)
-            # FiltreDate compare des jours, pas des secondes : on indexe le jour.
-            self.index_date.ajouter(date.fromtimestamp(infos.date), identifiant)
+        self.finaliser()
 
-        # Un seul tri par index, une fois tous les fichiers ajoutés.
+    def indexer(self, identifiant: int) -> None:
+        """Range un fichier déjà présent dans la table dans les trois index.
+
+        Sert à la construction (depuis le disque) et au chargement (depuis le JSON).
+        """
+        infos = self.table.obtenir(identifiant)
+        self.index_extension.ajouter(infos.extension, identifiant)
+        self.index_taille.ajouter(infos.taille, identifiant)
+        # FiltreDate compare des jours, pas des secondes : on indexe le jour.
+        self.index_date.ajouter(date.fromtimestamp(infos.date), identifiant)
+
+    def finaliser(self) -> None:
+        """Un seul tri par index, une fois tous les fichiers ajoutés."""
         self.index_taille.finaliser()
         self.index_date.finaliser()
 

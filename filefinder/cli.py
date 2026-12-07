@@ -2,6 +2,7 @@
 
 import argparse
 import sys
+import time
 from datetime import date, datetime
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from filefinder.filtres import (
     FiltreTaille,
     appliquer_filtres,
 )
+from filefinder.index import MoteurIndex, stockage
 from filefinder.parcours import scanner_dossier
 
 
@@ -25,6 +27,44 @@ def lire_date(texte: str) -> date:
         raise ValueError(
             f"Date invalide : {texte} (format attendu : AAAA-MM-JJ)"
         ) from None
+
+
+def creer_index(dossier: Path, reconstruire: bool) -> None:
+    """--indexer et --reindexer : construit l'index du dossier et le sauvegarde."""
+    if reconstruire:
+        stockage.supprimer(dossier)
+    elif stockage.index_existe(dossier):
+        print("Un index existe déjà : utilisez --reindexer pour le reconstruire.")
+        return
+
+    moteur = MoteurIndex()
+    # Chemin absolu : le JSON garde des chemins absolus.
+    moteur.construire(dossier.resolve())
+    stockage.sauvegarder(moteur, dossier)
+
+    action = "recréé" if reconstruire else "créé"
+    print(f"Index {action} : {len(moteur.table)} fichiers")
+
+
+def chemins_comme_tapes(chemins: list[Path], dossier: Path) -> list[Path]:
+    """Chemins absolus de l'index -> chemins relatifs au dossier tapé, comme rglob.
+
+    Exemple : /home/.../exemples/cours.txt redevient exemples/cours.txt.
+    """
+    dossier_absolu = dossier.resolve()
+    return [dossier / chemin.relative_to(dossier_absolu) for chemin in chemins]
+
+
+def afficher_bilan(nombre: int, via_index: bool, duree: float, terminal: bool) -> None:
+    """Dernière ligne : nombre de fichiers, méthode utilisée et temps de recherche.
+
+    Hors terminal, elle va sur stderr : stdout ne garde que les chemins,
+    un par ligne, pour pouvoir les envoyer à un autre programme.
+    """
+    methode = "via l'index" if via_index else "sans index"
+    secondes = f"{duree:.2f}".replace(".", ",")  # virgule décimale
+    texte = f"{nombre} fichier(s) trouvé(s) ({methode}, {secondes} s)"
+    print(texte, file=sys.stdout if terminal else sys.stderr)
 
 
 def main():
@@ -74,6 +114,18 @@ def main():
         metavar="TEXTE",
         help="Texte à rechercher à l'intérieur des fichiers (.txt, .pdf)",
     )
+    # On ne peut pas demander les deux à la fois.
+    groupe_index = parser.add_mutually_exclusive_group()
+    groupe_index.add_argument(
+        "--indexer",
+        action="store_true",
+        help="Construire l'index du dossier (rangé dans index/ à la racine du projet)",
+    )
+    groupe_index.add_argument(
+        "--reindexer",
+        action="store_true",
+        help="Supprimer l'index du dossier et le reconstruire entièrement",
+    )
 
     args = parser.parse_args()
 
@@ -87,7 +139,16 @@ def main():
     if not args.dossier.is_dir():
         parser.error(f"Dossier introuvable ou invalide : {args.dossier}")
 
+    # Mode indexation : on construit l'index et on s'arrête là.
+    if args.indexer or args.reindexer:
+        creer_index(args.dossier, reconstruire=args.reindexer)
+        return
+
+    # Les filtres sont toujours construits : ils vérifient les options
+    # (tailles, dates), même si la recherche passe ensuite par l'index.
     filtres = []
+    date_min = None
+    date_max = None
     try:
         if args.extension:
             filtres.append(FiltreExtension(args.extension))
@@ -103,7 +164,30 @@ def main():
     except ValueError as erreur:
         parser.error(str(erreur))
 
-    fichiers = appliquer_filtres(scanner_dossier(args.dossier), filtres)
+    # L'index ne connaît que l'extension, la taille et la date :
+    # --nom et --contenu gardent l'ancienne méthode pour l'instant.
+    via_index = not args.nom and args.contenu is None and stockage.index_existe(args.dossier)
+
+    debut = time.perf_counter()  # le chargement du JSON compte dans le temps
+
+    if via_index:
+        try:
+            moteur = stockage.charger(args.dossier)
+        except ValueError as erreur:
+            print(f"Attention : {erreur} Recherche sans index.", file=sys.stderr)
+            via_index = False
+
+    if via_index:
+        trouves = moteur.rechercher(
+            extensions=args.extension,
+            taille_min=args.taille_min,
+            taille_max=args.taille_max,
+            apres=date_min,
+            avant=date_max,
+        )
+        fichiers = chemins_comme_tapes(trouves, args.dossier)
+    else:
+        fichiers = appliquer_filtres(scanner_dossier(args.dossier), filtres)
 
     # Hors terminal (redirection, tube, tests), on garde un chemin par ligne.
     terminal = sys.stdout.isatty()
@@ -111,13 +195,19 @@ def main():
     if args.contenu is not None:
         # Les filtres d'abord, puis la recherche dans les fichiers restants.
         resultats = rechercher_contenu(fichiers, args.contenu)
+        duree = time.perf_counter() - debut
         if terminal:
             afficher_resultats_contenu(resultats, args.contenu, args.dossier)
         else:
             for resultat in resultats:
                 print(resultat.chemin)
-    elif terminal:
+        afficher_bilan(len(resultats), via_index, duree, terminal)
+        return
+
+    duree = time.perf_counter() - debut
+    if terminal:
         afficher_fichiers(fichiers, args.dossier)
     else:
         for fichier in fichiers:
             print(fichier)
+    afficher_bilan(len(fichiers), via_index, duree, terminal)
