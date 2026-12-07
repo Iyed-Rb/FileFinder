@@ -54,6 +54,21 @@ Lancer les tests :
 
     python -m pytest
 
+## Benchmark
+
+Compare la recherche avec l'index en mémoire (`filefinder/index/`) et la méthode
+sans index (parcours du disque + filtres à chaque recherche) :
+
+    python -m benchmark.benchmark_index                      # faux fichiers : N = 1 000, 10 000, 50 000
+    python -m benchmark.benchmark_index --dossier ~/Documents   # un vrai dossier
+
+Trois scénarios : A (une recherche par taille), B (taille + date + extension),
+C (10 recherches). Pour chacun : temps sans index, temps de construction et de
+recherche avec index (médiane de 5 répétitions), nombre d'appels à `Path.stat()`,
+et vérification que les deux méthodes trouvent les mêmes fichiers.
+Résultats : tableau dans le terminal, `benchmark/resultats.md` et `benchmark/courbe.png`
+(la courbe demande matplotlib, installé avec `pip install -e ".[dev]"`).
+
 ## Organisation du code
 
     scanner.py      point d'entrée
