@@ -10,6 +10,7 @@ fonction qui lit au clavier (`lire`, par défaut input).
 
 import importlib
 import json
+import shlex
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
@@ -26,6 +27,7 @@ from filefinder.filtres import (
     FiltreTaille,
     appliquer_filtres,
 )
+from filefinder.index import index_contenu, stockage
 from filefinder.motifs import compiler_regex, rechercher_regex
 from filefinder.parcours import scanner_dossier
 
@@ -42,9 +44,17 @@ TUTORIEL = (
     "    ? = un seul caractère) ;\n"
     "  - dans le contenu : le texte exact, avec les passages surlignés ;\n"
     "  - avec une regex : une forme de texte, par exemple « Exercice \\d ».",
+    "Encore d'autres recherches :\n"
+    "  - phrase exacte : les mots qui se suivent, ex. « liste chaînée » ;\n"
+    "  - requête : des mots avec ET / OU / NON, ex. « python ET NON pointeur » ;\n"
+    "  - doublons : les fichiers qui ont exactement le même contenu ;\n"
+    "  - mode libre : les options de la ligne de commande,\n"
+    "    ex. « --nom \"td_*\" --extension .pdf ».\n"
+    "En haut du menu, « Index : oui / non » dit si le dossier est indexé\n"
+    "(plus rapide) ; l'entrée « Mettre à jour l'index » le crée.",
     "Les utilisateurs pressés peuvent tout faire en une ligne :\n\n"
     "  python scanner.py exemples --extension .pdf --contenu récursivité\n\n"
-    "Tapez 6 dans le menu pour revoir ce tutoriel, 0 pour quitter.",
+    "Tapez 12 dans le menu pour revoir ce tutoriel, 0 pour quitter.",
 )
 
 
@@ -239,6 +249,49 @@ def _action_index(etat: dict, lire: Lecture) -> None:
     creer_index(etat["dossier"], reconstruire=True)
 
 
+def _lancer_cli(etat: dict, options: list[str]) -> None:
+    """Lance la ligne de commande sur le dossier du menu : même chemin, même affichage.
+
+    Le dossier est toujours donné en premier : main ne relance donc jamais le menu.
+    Une erreur d'option ou --help (SystemExit) ramène au menu au lieu de quitter.
+    """
+    # Import tardif : cli importe ce module.
+    from filefinder.cli import main
+
+    try:
+        main([str(etat["dossier"]), *options])
+    except SystemExit:
+        pass  # le message d'erreur (ou l'aide) est déjà affiché
+
+
+def _action_phrase(etat: dict, lire: Lecture) -> None:
+    texte = _demander_texte(lire, "Phrase exacte : ")
+    if texte:
+        _lancer_cli(etat, ["--phrase", texte])
+
+
+def _action_requete(etat: dict, lire: Lecture) -> None:
+    texte = _demander_texte(lire, "Requête (ET / OU / NON, parenthèses) : ")
+    if texte:
+        _lancer_cli(etat, ["--requete", texte])
+
+
+def _action_doublons(etat: dict, lire: Lecture) -> None:
+    _lancer_cli(etat, ["--doublons"])
+
+
+def _action_libre(etat: dict, lire: Lecture) -> None:
+    ligne = lire('Options (ex. --nom "td_*" --extension .pdf, Entrée = retour) : ').strip()
+    if not ligne:
+        return
+    try:
+        options = shlex.split(ligne)  # découpe comme le terminal, guillemets compris
+    except ValueError:
+        _erreur("Guillemet non fermé : vérifiez vos guillemets.")
+        return
+    _lancer_cli(etat, options)
+
+
 def _action_quitter(etat: dict, lire: Lecture) -> None:
     etat["continuer"] = False
 
@@ -247,12 +300,16 @@ def _action_quitter(etat: dict, lire: Lecture) -> None:
 ACTIONS: dict[str, tuple[str, Callable[[dict, Lecture], None]]] = {
     "1": ("Rechercher par nom (jokers * et ?)", _action_nom),
     "2": ("Rechercher dans le contenu", _action_contenu),
-    "3": ("Rechercher avec une regex", _action_regex),
-    "4": ("Filtrer (extension, taille, date)", _action_filtrer),
-    "5": ("Statistiques du dossier", _action_stats),
-    "6": ("Revoir le tutoriel", _action_tutoriel),
-    "7": ("Changer de dossier", _action_dossier),
-    "8": ("Mettre à jour l'index", _action_index),
+    "3": ("Phrase exacte", _action_phrase),
+    "4": ("Requête (ET / OU / NON)", _action_requete),
+    "5": ("Rechercher avec une regex", _action_regex),
+    "6": ("Filtrer (extension, taille, date)", _action_filtrer),
+    "7": ("Trouver les doublons", _action_doublons),
+    "8": ("Statistiques du dossier", _action_stats),
+    "9": ("Mode libre (options comme en ligne de commande)", _action_libre),
+    "10": ("Changer de dossier", _action_dossier),
+    "11": ("Mettre à jour l'index", _action_index),
+    "12": ("Revoir le tutoriel", _action_tutoriel),
     "0": ("Quitter", _action_quitter),
 }
 
@@ -260,7 +317,7 @@ ACTIONS: dict[str, tuple[str, Callable[[dict, Lecture], None]]] = {
 def _libelle(numero: str) -> str:
     """Libellé affiché, grisé avec « (bientôt) » si la fonctionnalité n'existe pas encore."""
     libelle = ACTIONS[numero][0]
-    if numero == "5" and not _stats_disponibles():
+    if ACTIONS[numero][1] is _action_stats and not _stats_disponibles():
         return f"[dim]{numero}. {libelle} {BIENTOT}[/dim]"
     return f"[bold]{numero}.[/bold] {libelle}"
 
@@ -282,11 +339,21 @@ def afficher_tutoriel(lire: Lecture = input) -> None:
     _dire("")
 
 
+def _etat_index(dossier: Path) -> str:
+    """« Index : oui / non » pour l'en-tête ; on regarde seulement si les fichiers existent."""
+    conseil = "lancez l'entrée Mettre à jour l'index"
+    if not stockage.index_existe(dossier):
+        return f"Index : non ({conseil})"
+    if not index_contenu.base_existe(dossier):
+        return f"Index : oui (contenu : non, {conseil})"
+    return "Index : oui (contenu : oui)"
+
+
 def afficher_menu(dossier: Path) -> None:
     """Affiche le cadre du menu et ses entrées."""
     _dire(
-        Panel(f"Dossier actuel : [yellow]{escape(str(dossier))}[/yellow]", title="FileFinder",
-              border_style="cyan", expand=False)
+        Panel(f"Dossier actuel : [yellow]{escape(str(dossier))}[/yellow]\n{_etat_index(dossier)}",
+              title="FileFinder", border_style="cyan", expand=False)
     )
     ordre = [numero for numero in ACTIONS if numero != "0"] + ["0"]
     for numero in ordre:

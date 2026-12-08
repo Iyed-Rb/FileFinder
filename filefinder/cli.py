@@ -258,9 +258,16 @@ def lancer_stats(fichiers: list[Path], dossier: Path, terminal: bool) -> int:
     return stats.nombre_fichiers
 
 
-def main():
+def main(argv: list[str] | None = None):
+    """argv : les options (sans « scanner.py ») ; None = celles du terminal.
+
+    Le menu (mode libre, phrase, requête, doublons) appelle main avec sa propre liste.
+    """
+    if argv is None:
+        argv = sys.argv[1:]
+
     # Sans aucun argument : le menu interactif (B2) au lieu des options.
-    if len(sys.argv) == 1:
+    if not argv:
         lancer_menu()
         return
 
@@ -350,7 +357,7 @@ def main():
         help="Supprimer l'index du dossier et le reconstruire entièrement",
     )
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if args.exact and not args.nom:
         parser.error("--exact nécessite --nom")
