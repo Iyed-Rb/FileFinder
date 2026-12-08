@@ -109,6 +109,17 @@ def _surligner_terme_casefold(texte: str, terme: str) -> Text:
     return resultat
 
 
+def _surligner_termes(texte: str, termes: list[str]) -> Text:
+    """Surligne plusieurs mots (--requete) : chacun comme _surligner_terme."""
+    resultat = Text(texte)
+    for terme in termes:
+        # _surligner_terme garde le texte tel quel et ajoute des zones colorées :
+        # on recopie ces zones sur le résultat.
+        for zone in _surligner_terme(texte, terme).spans:
+            resultat.stylize(zone.style, zone.start, zone.end)
+    return resultat
+
+
 def _surligner_regex(texte: str, regex: re.Pattern) -> Text:
     """Met en évidence chaque morceau du texte trouvé par la regex (--regex)."""
     resultat = Text()
@@ -161,10 +172,14 @@ def afficher_resultats_contenu(
     terme: str,
     dossier: Path | None = None,
     regex: re.Pattern | None = None,
+    termes: list[str] | None = None,
+    sans_passage: str = "(aucun passage à afficher)",
 ) -> None:
     """Affiche un récapitulatif puis les encadrés de passages surlignés.
 
     Avec regex (--regex), on surligne ce que trouve la regex au lieu du terme exact.
+    Avec termes (--requete), on surligne chacun de ces mots.
+    sans_passage : texte affiché pour un fichier trouvé mais sans passage à montrer.
     """
     cible = f" dans [bold]{escape(str(dossier))}[/bold]" if dossier else ""
 
@@ -182,6 +197,8 @@ def afficher_resultats_contenu(
 
     for resultat in resultats:
         lignes_panel = Text()
+        if not resultat.passages:
+            lignes_panel.append(sans_passage, style="dim italic")
         for i, passage in enumerate(resultat.passages):
             if i > 0:
                 lignes_panel.append("\n")
@@ -190,6 +207,8 @@ def afficher_resultats_contenu(
             texte = passage.texte.strip()
             if regex is not None:
                 lignes_panel.append_text(_surligner_regex(texte, regex))
+            elif termes is not None:
+                lignes_panel.append_text(_surligner_termes(texte, termes))
             else:
                 lignes_panel.append_text(_surligner_terme(texte, terme))
 

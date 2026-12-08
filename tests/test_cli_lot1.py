@@ -116,9 +116,11 @@ def test_stats_et_doublons_avec_et_sans_index(monkeypatch, capsys, dossier, opti
     assert "(via l'index," in bilan_avec
 
 
-def test_requete_garde_l_ancienne_methode(monkeypatch, capsys, dossier):
+def test_requete_passe_par_l_index_du_contenu(monkeypatch, capsys, dossier):
+    sans_index, _ = lancer(monkeypatch, capsys, dossier, "--requete", "python")
     lancer(monkeypatch, capsys, dossier, "--indexer")
 
-    _, bilan = lancer(monkeypatch, capsys, dossier, "--requete", "python")
+    avec_index, bilan = lancer(monkeypatch, capsys, dossier, "--requete", "python")
 
-    assert "(sans index," in bilan
+    assert avec_index == sans_index
+    assert "(via l'index," in bilan
