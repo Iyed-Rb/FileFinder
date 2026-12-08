@@ -3,6 +3,7 @@
 import os
 import sys
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 
@@ -149,3 +150,42 @@ def test_index_corrompu_recherche_sans_index(monkeypatch, capsys, dossier):
     assert lignes == sans_index
     assert "Index illisible" in erreurs
     assert "(sans index," in erreurs
+
+
+@pytest.mark.parametrize(
+    "forme",
+    ["donnees", "./donnees", "donnees/", "absolu", "~/donnees", ".", "./archives/.."],
+)
+def test_meme_affichage_quelle_que_soit_la_forme_du_dossier(
+    monkeypatch, capsys, dossier, forme
+):
+    """chemins_comme_tapes (version rapide) : mêmes lignes avec et sans index."""
+    monkeypatch.setenv("HOME", str(dossier.parent))  # « ~ » = le dossier parent
+    if forme in (".", "./archives/.."):
+        monkeypatch.chdir(dossier)
+    else:
+        monkeypatch.chdir(dossier.parent)
+    if forme == "absolu":
+        forme = str(dossier)
+    elif forme.startswith("~"):
+        forme = str(Path(forme).expanduser())  # comme le shell ou le menu
+
+    sans_index, _ = lancer(monkeypatch, capsys, forme, "--extension", ".txt")
+    lancer(monkeypatch, capsys, forme, "--indexer")
+    avec_index, bilan = lancer(monkeypatch, capsys, forme, "--extension", ".txt")
+
+    assert "via l'index" in bilan
+    assert avec_index == sans_index
+
+
+def test_chemins_comme_tapes_comme_relative_to(dossier, monkeypatch):
+    """La version rapide donne exactement les mêmes Path que l'ancienne formule."""
+    from filefinder.cli import chemins_comme_tapes
+
+    monkeypatch.chdir(dossier.parent)
+    absolus = sorted(p.resolve() for p in dossier.rglob("*") if p.is_file())
+    for forme in [Path("donnees"), Path("./donnees"), dossier, Path("donnees/../donnees")]:
+        ancien = [forme / p.relative_to(forme.resolve()) for p in absolus]
+        nouveau = chemins_comme_tapes(absolus, forme)
+        assert nouveau == ancien
+        assert [str(p) for p in nouveau] == [str(p) for p in ancien]

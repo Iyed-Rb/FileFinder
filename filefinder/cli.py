@@ -1,6 +1,7 @@
 """Lit les arguments du terminal et affiche les fichiers trouvés."""
 
 import argparse
+import os
 import re
 import sys
 import time
@@ -101,9 +102,22 @@ def chemins_comme_tapes(chemins: list[Path], dossier: Path) -> list[Path]:
     """Chemins absolus de l'index -> chemins relatifs au dossier tapé, comme rglob.
 
     Exemple : /home/.../exemples/cours.txt redevient exemples/cours.txt.
+
+    Rapide : on enlève le début du texte du chemin (le dossier absolu) au lieu
+    d'appeler relative_to, qui est lent ; le résultat est le même.
     """
-    dossier_absolu = dossier.resolve()
-    return [dossier / chemin.relative_to(dossier_absolu) for chemin in chemins]
+    dossier_absolu = str(dossier.resolve())
+    # « /home/moi/exemples » -> préfixe « /home/moi/exemples/ » (racine « / » : déjà fini par /).
+    prefixe = dossier_absolu if dossier_absolu.endswith(os.sep) else dossier_absolu + os.sep
+    resultat = []
+    for chemin in chemins:
+        texte = str(chemin)
+        if texte.startswith(prefixe):
+            resultat.append(dossier / texte[len(prefixe):])
+        else:
+            # Cas imprévu (chemin hors du dossier) : l'ancienne méthode, avec son erreur.
+            resultat.append(dossier / chemin.relative_to(dossier_absolu))
+    return resultat
 
 
 def afficher_bilan(nombre: int, via_index: bool, duree: float, terminal: bool) -> None:

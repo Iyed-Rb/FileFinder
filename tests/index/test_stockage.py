@@ -152,3 +152,25 @@ def test_supprimer(dossier):
 
     stockage.supprimer(dossier)
     assert not stockage.index_existe(dossier)
+
+
+# --- cache en mémoire (menu : un seul processus) -----------------------------
+
+
+def test_deux_chargements_meme_moteur(dossier):
+    stockage.sauvegarder(construire(dossier), dossier)
+
+    assert stockage.charger(dossier) is stockage.charger(dossier)
+
+
+def test_reindexer_recharge_le_moteur(dossier):
+    from filefinder.cli import main
+
+    stockage.sauvegarder(construire(dossier), dossier)
+    avant = stockage.charger(dossier)
+
+    main([str(dossier), "--reindexer"])
+    apres = stockage.charger(dossier)
+
+    assert apres is not avant
+    assert stockage.charger(dossier) is apres  # et de nouveau en cache

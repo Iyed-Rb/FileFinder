@@ -6,6 +6,9 @@ un fichier par dossier indexé : <nom du dossier>_<6 caractères du md5>.json.
 On ne sauvegarde que la table des fichiers (chemin, taille, date, extension).
 Les index (extension, taille, date) se déduisent de la table : on les
 reconstruit au chargement, ce qui ne coûte qu'un tri.
+
+Cache : dans un même processus (le menu), le moteur chargé est gardé en
+mémoire ; tant que le JSON ne change pas, charger() le renvoie sans relire.
 """
 
 import hashlib
@@ -19,6 +22,9 @@ VERSION_FORMAT = 1
 
 # stockage.py -> filefinder/index/ -> filefinder/ -> racine du projet.
 DOSSIER_INDEX = Path(__file__).resolve().parents[2] / "index"
+
+# Chemin du JSON -> (date de modification du JSON en ns, moteur déjà chargé).
+_cache: dict[Path, tuple[int, MoteurIndex]] = {}
 
 
 def chemin_index(dossier: Path) -> Path:
@@ -37,8 +43,19 @@ def index_existe(dossier: Path) -> bool:
     return chemin_index(dossier).exists()
 
 
+def oublier(dossier: Path) -> None:
+    """Retire du cache le moteur de ce dossier (index recréé ou supprimé)."""
+    _cache.pop(chemin_index(dossier), None)
+
+
+def vider_cache() -> None:
+    """Vide tout le cache : comme une nouvelle commande dans le terminal."""
+    _cache.clear()
+
+
 def sauvegarder(moteur: MoteurIndex, dossier: Path) -> Path:
     """Écrit la table du moteur en JSON et renvoie le chemin du fichier écrit."""
+    oublier(dossier)
     fichiers = []
     for identifiant in sorted(moteur.table.tous_les_ids()):
         infos = moteur.table.obtenir(identifiant)
@@ -71,8 +88,21 @@ def charger(dossier: Path) -> MoteurIndex:
     """Relit l'index d'un dossier et reconstruit un MoteurIndex prêt à chercher.
 
     Toute erreur (fichier absent ou abîmé, autre format) devient une ValueError.
+    Si le JSON n'a pas changé depuis le dernier chargement, on renvoie le même
+    moteur, déjà en mémoire (rechercher ne le modifie pas).
     """
     chemin = chemin_index(dossier)
+    try:
+        # st_mtime_ns : st_mtime en nanosecondes (entier, plus précis).
+        date_json = chemin.stat().st_mtime_ns
+    except OSError as erreur:
+        raise ValueError(
+            f"Index illisible : {chemin} ({erreur}). Relancer avec --reindexer."
+        ) from None
+    en_cache = _cache.get(chemin)
+    if en_cache is not None and en_cache[0] == date_json:
+        return en_cache[1]
+
     try:
         with open(chemin, encoding="utf-8") as fichier:
             contenu = json.load(fichier)
@@ -102,9 +132,11 @@ def charger(dossier: Path) -> MoteurIndex:
             f"Index illisible : {chemin} ({erreur}). Relancer avec --reindexer."
         ) from None
 
+    _cache[chemin] = (date_json, moteur)  # seulement après un chargement réussi
     return moteur
 
 
 def supprimer(dossier: Path) -> None:
     """Supprime l'index du dossier ; ne fait rien s'il n'existe pas."""
+    oublier(dossier)
     chemin_index(dossier).unlink(missing_ok=True)
