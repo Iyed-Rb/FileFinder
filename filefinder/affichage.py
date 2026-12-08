@@ -1,5 +1,6 @@
 """Module d'affichage terminal enrichi avec Rich pour FileFinder."""
 
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -66,6 +67,20 @@ def _surligner_terme(texte: str, terme: str) -> Text:
     return resultat
 
 
+def _surligner_regex(texte: str, regex: re.Pattern) -> Text:
+    """Met en évidence chaque morceau du texte trouvé par la regex (--regex)."""
+    resultat = Text()
+    index = 0
+    for trouve in regex.finditer(texte):
+        if trouve.start() == trouve.end():
+            continue  # correspondance vide (ex. « a* ») : rien à surligner
+        resultat.append(texte[index : trouve.start()])
+        resultat.append(trouve.group(), style="bold black on yellow")
+        index = trouve.end()
+    resultat.append(texte[index:])
+    return resultat
+
+
 def afficher_fichiers(fichiers: list[Path], dossier: Path | None = None) -> None:
     """Affiche un récapitulatif puis un tableau Rich des fichiers trouvés."""
     cible = f" dans [bold]{escape(str(dossier))}[/bold]" if dossier else ""
@@ -99,8 +114,16 @@ def afficher_fichiers(fichiers: list[Path], dossier: Path | None = None) -> None
     console.print(table)
 
 
-def afficher_resultats_contenu(resultats: list[Resultat], terme: str, dossier: Path | None = None) -> None:
-    """Affiche un récapitulatif puis les encadrés de passages surlignés."""
+def afficher_resultats_contenu(
+    resultats: list[Resultat],
+    terme: str,
+    dossier: Path | None = None,
+    regex: re.Pattern | None = None,
+) -> None:
+    """Affiche un récapitulatif puis les encadrés de passages surlignés.
+
+    Avec regex (--regex), on surligne ce que trouve la regex au lieu du terme exact.
+    """
     cible = f" dans [bold]{escape(str(dossier))}[/bold]" if dossier else ""
 
     if not resultats:
@@ -122,7 +145,11 @@ def afficher_resultats_contenu(resultats: list[Resultat], terme: str, dossier: P
                 lignes_panel.append("\n")
             position = _formater_position(passage)
             lignes_panel.append(f"[{position}] ", style="bold blue")
-            lignes_panel.append_text(_surligner_terme(passage.texte.strip(), terme))
+            texte = passage.texte.strip()
+            if regex is not None:
+                lignes_panel.append_text(_surligner_regex(texte, regex))
+            else:
+                lignes_panel.append_text(_surligner_terme(texte, terme))
 
         titre = f"[bold cyan]{escape(str(resultat.chemin))}[/bold cyan]  [dim](score : {resultat.score:.0f})[/dim]"
         console.print(Panel(lignes_panel, title=titre, title_align="left", border_style="cyan"))

@@ -42,13 +42,36 @@ Python 3.10 ou plus.
 
 ## Utilisation
 
-    python scanner.py DOSSIER [options]
+    python scanner.py                       # sans argument : menu interactif
+    python scanner.py DOSSIER [options]     # en une ligne
+
+Sans argument, un menu numéroté propose toutes les recherches, un tutoriel
+(montré au premier lancement) et la mise à jour de l'index. Le dernier dossier
+choisi est retenu dans `~/.filefinder/config.json`.
 
 Exemples :
 
     python scanner.py exemples --extension .txt .md
     python scanner.py exemples --nom cours
+    python scanner.py exemples --nom "td_*.pdf"        # jokers : * = n'importe quoi, ? = un caractère
     python scanner.py exemples --taille-min 100 --apres 2026-01-01
+
+`--nom` cherche un morceau du nom ; avec `*` ou `?`, c'est le nom entier qui doit
+correspondre au motif (sans tenir compte des majuscules). Mettre le motif entre
+guillemets pour que le terminal ne l'interprète pas.
+
+Formats lus dans le contenu (`--contenu`, `--regex`, `--requete`) : `.txt`, `.pdf`,
+`.docx` (un passage par paragraphe) et `.xlsx` (un passage par cellule).
+Un fichier abîmé est ignoré.
+
+### Expressions régulières
+
+    python scanner.py exemples --regex "Exercice \d"
+    python scanner.py exemples --regex "^TD [0-9]+" --extension .pdf
+
+La casse est respectée (`td` ne trouve pas `TD`). `^` et `$` marquent le début
+et la fin de chaque ligne. Une expression invalide donne un message clair,
+par exemple « parenthèse non fermée ».
 
 ### Requêtes, doublons, statistiques
 
@@ -63,7 +86,7 @@ Exemples :
 - `--stats` : nombre de fichiers, taille totale, répartition par extension,
   plus gros fichiers, fichiers vides, fichier le plus récent.
 
-`--contenu`, `--requete`, `--doublons` et `--stats` s'excluent : un seul à la fois.
+`--contenu`, `--regex`, `--requete`, `--doublons` et `--stats` s'excluent : un seul à la fois.
 Les filtres (`--extension`, `--nom`, `--taille-*`, `--apres`, `--avant`) s'appliquent
 avant, sur les fichiers concernés.
 
@@ -76,14 +99,16 @@ Pour aller plus vite sur un gros dossier, on peut construire un index une fois :
 
 L'index est rangé dans `index/`, à la racine du projet (un fichier JSON par dossier,
 `<nom du dossier>_<6 caractères du md5 du chemin>.json`), jamais dans le dossier indexé.
-Ensuite, les recherches par extension, taille et date l'utilisent automatiquement,
-ainsi que `--stats` et `--doublons` (pour obtenir la liste des fichiers) ;
-`--nom`, `--contenu` et `--requete` ne l'utilisent pas encore. La dernière ligne indique la méthode
+Ensuite, les recherches par extension, taille, date et nom (jokers compris)
+l'utilisent automatiquement, ainsi que `--stats` et `--doublons` (pour obtenir la liste
+des fichiers) ; `--contenu`, `--regex` et `--requete`, qui lisent le contenu,
+ne l'utilisent pas encore. La dernière ligne indique la méthode
 et le temps, par exemple « 3 fichier(s) trouvé(s) (via l'index, 0,01 s) »
 (hors terminal, cette ligne part sur la sortie d'erreur).
 
 **L'index n'est pas mis à jour tout seul** : un fichier ajouté, supprimé ou modifié
-après `--indexer` n'est pris en compte qu'après `--reindexer`.
+après `--indexer` n'est pris en compte qu'après `--reindexer`
+(ou l'entrée « Mettre à jour l'index » du menu).
 
 Lancer les tests :
 

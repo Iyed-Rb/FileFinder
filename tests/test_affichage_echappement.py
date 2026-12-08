@@ -1,11 +1,13 @@
 """Affichage Rich : les crochets tapés ou présents dans les noms s'affichent tels quels."""
 
+import re
 from pathlib import Path
 
 import pytest
 from rich.console import Console
 
 from filefinder import affichage
+from filefinder.modeles import Fragment, Resultat
 from filefinder.stats import calculer_stats
 
 
@@ -66,3 +68,27 @@ def test_contenu_terme_avec_crochets(sortie):
     affichage.afficher_resultats_contenu([], "[/x]")
 
     assert "[/x]" in sortie.export_text()
+
+
+def test_regex_surligne_les_correspondances(sortie):
+    resultat = Resultat(
+        chemin=Path("td.txt"),
+        passages=[Fragment(texte="voir TD 12 et TD 3", ligne=1)],
+        score=1.0,
+    )
+
+    affichage.afficher_resultats_contenu([resultat], r"TD \d+", regex=re.compile(r"TD \d+"))
+
+    texte = sortie.export_text()
+    assert "voir TD 12 et TD 3" in texte
+    assert "1 passage(s)" in texte
+
+
+def test_surligner_regex_morceaux_et_correspondance_vide():
+    texte = affichage._surligner_regex("aXbXc", re.compile("X"))
+    vide = affichage._surligner_regex("abc", re.compile("z*"))  # ne trouve que du vide
+
+    assert texte.plain == "aXbXc"
+    assert [texte.plain[s.start : s.end] for s in texte.spans] == ["X", "X"]
+    assert vide.plain == "abc"
+    assert vide.spans == []

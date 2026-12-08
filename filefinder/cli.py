@@ -1,6 +1,7 @@
 """Lit les arguments du terminal et affiche les fichiers trouvés."""
 
 import argparse
+import re
 import sys
 import time
 from datetime import date, datetime
@@ -23,6 +24,8 @@ from filefinder.filtres import (
     appliquer_filtres,
 )
 from filefinder.index import MoteurIndex, stockage
+from filefinder.menu import lancer_menu
+from filefinder.motifs import compiler_regex, rechercher_regex
 from filefinder.parcours import scanner_dossier
 from filefinder.requetes import executer_requete
 from filefinder.stats import calculer_stats
@@ -103,6 +106,19 @@ def lancer_requete(requete: str, fichiers: list[Path], dossier: Path, terminal: 
     return len(correspondances)
 
 
+def lancer_regex(
+    regex: re.Pattern, motif: str, fichiers: list[Path], dossier: Path, terminal: bool
+) -> int:
+    """--regex : cherche la regex dans le contenu ; renvoie le nombre de fichiers trouvés."""
+    resultats = rechercher_regex(fichiers, regex)
+    if terminal:
+        afficher_resultats_contenu(resultats, motif, dossier, regex=regex)
+    else:
+        for resultat in resultats:
+            print(resultat.chemin)
+    return len(resultats)
+
+
 def lancer_doublons(fichiers: list[Path], dossier: Path, terminal: bool) -> int:
     """--doublons : affiche les groupes de copies ; renvoie le nombre de fichiers en double."""
     groupes = trouver_doublons(fichiers)
@@ -130,6 +146,11 @@ def lancer_stats(fichiers: list[Path], dossier: Path, terminal: bool) -> int:
 
 
 def main():
+    # Sans aucun argument : le menu interactif (B2) au lieu des options.
+    if len(sys.argv) == 1:
+        lancer_menu()
+        return
+
     parser = argparse.ArgumentParser(
         description="Rechercher des fichiers"
     )
@@ -184,6 +205,11 @@ def main():
         help="Requête logique sur le contenu, ex. : python ET (liste OU NON pointeur)",
     )
     groupe_mode.add_argument(
+        "--regex",
+        metavar="EXPR",
+        help="Expression régulière à chercher dans le contenu, ex. : \"TD \\d+\" (casse respectée)",
+    )
+    groupe_mode.add_argument(
         "--doublons",
         action="store_true",
         help="Rechercher les fichiers ayant exactement le même contenu",
@@ -218,6 +244,14 @@ def main():
     if args.requete is not None and not args.requete.strip():
         parser.error("--requete ne peut pas être vide")
 
+    # La regex est compilée tout de suite : une erreur s'affiche avant toute recherche.
+    regex = None
+    if args.regex is not None:
+        try:
+            regex = compiler_regex(args.regex)
+        except ValueError as erreur:
+            parser.error(str(erreur))
+
     if not args.dossier.is_dir():
         parser.error(f"Dossier introuvable ou invalide : {args.dossier}")
 
@@ -246,13 +280,14 @@ def main():
     except ValueError as erreur:
         parser.error(str(erreur))
 
-    # L'index ne connaît que l'extension, la taille et la date :
-    # --nom, --contenu et --requete gardent l'ancienne méthode pour l'instant.
+    # L'index connaît l'extension, la taille, la date et les chemins (donc les noms).
+    # --contenu, --requete et --regex lisent le contenu des fichiers :
+    # ils gardent l'ancienne méthode pour l'instant.
     # --stats et --doublons, eux, peuvent recevoir la liste filtrée par l'index.
     via_index = (
-        not args.nom
-        and args.contenu is None
+        args.contenu is None
         and args.requete is None
+        and args.regex is None
         and stockage.index_existe(args.dossier)
     )
 
@@ -274,6 +309,10 @@ def main():
             avant=date_max,
         )
         fichiers = chemins_comme_tapes(trouves, args.dossier)
+        if args.nom:
+            # Le nom (jokers compris) est filtré en mémoire avec le même FiltreNom
+            # que la méthode sans index : même résultat, sans relire le disque.
+            fichiers = appliquer_filtres(fichiers, [FiltreNom(args.nom, exact=args.exact)])
     else:
         fichiers = appliquer_filtres(scanner_dossier(args.dossier), filtres)
 
@@ -295,6 +334,11 @@ def main():
             nombre = lancer_requete(args.requete, fichiers, args.dossier, terminal)
         except ValueError as erreur:
             parser.error(str(erreur))
+        afficher_bilan(nombre, via_index, time.perf_counter() - debut, terminal)
+        return
+
+    if regex is not None:
+        nombre = lancer_regex(regex, args.regex, fichiers, args.dossier, terminal)
         afficher_bilan(nombre, via_index, time.perf_counter() - debut, terminal)
         return
 

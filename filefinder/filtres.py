@@ -4,6 +4,8 @@ from abc import ABC, abstractmethod
 from datetime import date
 from pathlib import Path
 
+from filefinder.motifs import correspond
+
 
 class Filtre(ABC):
     @abstractmethod
@@ -37,7 +39,11 @@ class FiltreExtension(Filtre):
 
 
 class FiltreNom(Filtre):
-    """Texte contenu dans le nom du fichier, ou nom complet si exact=True."""
+    """Texte contenu dans le nom du fichier, ou nom complet si exact=True.
+
+    Avec des jokers (* ou ?), le nom ENTIER doit correspondre au motif (B10) :
+    « td_*.pdf » garde td_recursivite.pdf mais pas mon_td_1.pdf.
+    """
 
     def __init__(self, nom: str, exact: bool = False):
         self.nom = nom.casefold()
@@ -45,6 +51,10 @@ class FiltreNom(Filtre):
 
     def accepte(self, chemin: Path) -> bool:
         nom_fichier = chemin.name.casefold()
+
+        # correspond respecte la casse : les deux côtés sont déjà en casefold.
+        if "*" in self.nom or "?" in self.nom:
+            return correspond(nom_fichier, self.nom)
 
         if self.exact:
             return nom_fichier == self.nom

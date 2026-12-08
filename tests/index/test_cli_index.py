@@ -112,13 +112,15 @@ def test_dossier_tape_en_relatif(monkeypatch, capsys, dossier):
     assert all(ligne.startswith("donnees") for ligne in avec_index)
 
 
-def test_nom_garde_l_ancienne_methode(monkeypatch, capsys, dossier):
+def test_nom_passe_par_l_index(monkeypatch, capsys, dossier):
+    sans_index, _ = lancer(monkeypatch, capsys, dossier, "--nom", "rapport")
     lancer(monkeypatch, capsys, dossier, "--indexer")
 
     lignes, bilan = lancer(monkeypatch, capsys, dossier, "--nom", "rapport")
 
     assert lignes == {str(dossier / "rapport.pdf"), str(dossier / "archives/ancien_rapport.txt")}
-    assert "sans index" in bilan
+    assert lignes == sans_index
+    assert "via l'index" in bilan
 
 
 def test_index_perime_puis_reindexer(monkeypatch, capsys, dossier):

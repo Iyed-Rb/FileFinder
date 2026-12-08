@@ -1,8 +1,26 @@
 
 """Recherche d'un texte à l'intérieur des fichiers."""
+import zipfile
 from pathlib import Path
-from filefinder.lecteurs import Lecteur, LecteurPdf,LecteurTexte
+
+from docx.opc.exceptions import PackageNotFoundError
+
+from filefinder.lecteurs import Lecteur, LecteurDocx, LecteurExcel, LecteurPdf, LecteurTexte
 from filefinder.modeles import Fragment , Resultat
+
+# Erreurs possibles en lisant un fichier abîmé ou illisible : on ignore le fichier.
+# - OSError : droits, fichier disparu ;  RuntimeError : PDF corrompu (PyMuPDF) ;
+# - ValueError : Excel abîmé (LecteurExcel convertit ses erreurs en ValueError) ;
+# - BadZipFile, KeyError : Word abîmé (un .docx est un zip) ;
+# - PackageNotFoundError : Word abîmé, selon la version de python-docx.
+ERREURS_LECTURE = (
+    OSError,
+    RuntimeError,
+    ValueError,
+    KeyError,
+    zipfile.BadZipFile,
+    PackageNotFoundError,
+)
 
 
 def trouver_lecteur(chemin:Path , lecteurs:list[Lecteur]) ->Lecteur| None :
@@ -18,8 +36,8 @@ def rechercher_dans_fichier(chemin:Path , texte_cherche:str , lecteurs:list[Lect
         return None # format non implemente
     try:
         fragments = lecteur.lire_fragments(chemin)
-    except (OSError, RuntimeError):
-        # Fichier illisible (droits, PDF corrompu...) : on l'ignore.
+    except ERREURS_LECTURE:
+        # Fichier illisible (droits, PDF/Word/Excel abîmé...) : on l'ignore.
         return None
     mot = texte_cherche.casefold()
     passages_trouves : list[Fragment]=[]
@@ -33,7 +51,7 @@ def rechercher_dans_fichier(chemin:Path , texte_cherche:str , lecteurs:list[Lect
 
 def rechercher_contenu(fichiers :list[Path] , texte_cherche : str , lecteurs:list[Lecteur]|None = None)->list[Resultat]:
     if lecteurs is None:
-         lecteurs = [LecteurTexte(), LecteurPdf()]
+         lecteurs = [LecteurTexte(), LecteurPdf(), LecteurDocx(), LecteurExcel()]
     resultats : list[Resultat]=[]
     for fichier in fichiers:
         recherche = rechercher_dans_fichier(fichier , texte_cherche,lecteurs)

@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Moteur de recherche de fichiers en ligne de commande"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["pymupdf", "rich"]
+dependencies = ["pymupdf", "rich", "python-docx", "openpyxl"]
 
 [project.optional-dependencies]
 dev = ["pytest", "matplotlib"]
