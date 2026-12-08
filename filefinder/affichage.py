@@ -4,11 +4,17 @@ from datetime import datetime
 from pathlib import Path
 
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
 from filefinder.modeles import Fragment, Resultat
+from filefinder.stats import Statistiques
+
+# escape() : un texte tapé par l'utilisateur ou un nom de fichier peut contenir
+# des crochets ("[/x]", "notes[1].txt") que Rich prendrait pour du style,
+# et "[/x]" le fait même planter. On l'échappe avant de l'afficher.
 
 console = Console()
 
@@ -62,7 +68,7 @@ def _surligner_terme(texte: str, terme: str) -> Text:
 
 def afficher_fichiers(fichiers: list[Path], dossier: Path | None = None) -> None:
     """Affiche un récapitulatif puis un tableau Rich des fichiers trouvés."""
-    cible = f" dans [bold]{dossier}[/bold]" if dossier else ""
+    cible = f" dans [bold]{escape(str(dossier))}[/bold]" if dossier else ""
 
     if not fichiers:
         console.print(f"[yellow]Récapitulatif : 0 fichier trouvé{cible}.[/yellow]")
@@ -88,25 +94,25 @@ def afficher_fichiers(fichiers: list[Path], dossier: Path | None = None) -> None
             date_modif = "?"
 
         # Aligné avec try/except pour s'exécuter dans TOUS les cas !
-        table.add_row(fichier.name, str(fichier.parent), taille, date_modif)
+        table.add_row(escape(fichier.name), escape(str(fichier.parent)), taille, date_modif)
 
     console.print(table)
 
 
 def afficher_resultats_contenu(resultats: list[Resultat], terme: str, dossier: Path | None = None) -> None:
     """Affiche un récapitulatif puis les encadrés de passages surlignés."""
-    cible = f" dans [bold]{dossier}[/bold]" if dossier else ""
+    cible = f" dans [bold]{escape(str(dossier))}[/bold]" if dossier else ""
 
     if not resultats:
         console.print(
-            f"[yellow]Récapitulatif : aucune occurrence trouvée pour « {terme} »{cible}.[/yellow]"
+            f"[yellow]Récapitulatif : aucune occurrence trouvée pour « {escape(terme)} »{cible}.[/yellow]"
         )
         return
 
     total_passages = sum(len(r.passages) for r in resultats)
     console.print(
         f"\n[bold green]Récapitulatif :[/bold green] {total_passages} passage(s) trouvé(s) "
-        f"dans [bold]{len(resultats)}[/bold] fichier(s) pour « [bold yellow]{terme}[/bold yellow] »{cible}.\n"
+        f"dans [bold]{len(resultats)}[/bold] fichier(s) pour « [bold yellow]{escape(terme)}[/bold yellow] »{cible}.\n"
     )
 
     for resultat in resultats:
@@ -118,5 +124,142 @@ def afficher_resultats_contenu(resultats: list[Resultat], terme: str, dossier: P
             lignes_panel.append(f"[{position}] ", style="bold blue")
             lignes_panel.append_text(_surligner_terme(passage.texte.strip(), terme))
 
-        titre = f"[bold cyan]{resultat.chemin}[/bold cyan]  [dim](score : {resultat.score:.0f})[/dim]"
+        titre = f"[bold cyan]{escape(str(resultat.chemin))}[/bold cyan]  [dim](score : {resultat.score:.0f})[/dim]"
         console.print(Panel(lignes_panel, title=titre, title_align="left", border_style="cyan"))
+
+
+def afficher_doublons(groupes: list[list[Path]], dossier: Path | None = None) -> None:
+    """Affiche les groupes de fichiers ayant exactement le même contenu."""
+    cible = f" dans [bold]{escape(str(dossier))}[/bold]" if dossier else ""
+
+    # Hors terminal (ex. redirection vers un fichier ou un pipe) : 1 chemin par ligne
+    if not console.is_terminal:
+        for groupe in groupes:
+            for chemin in groupe:
+                print(chemin)
+        return
+
+    if not groupes:
+        console.print(f"[yellow]Aucun doublon trouvé{cible}.[/yellow]")
+        return
+
+    nb_fichiers = sum(len(groupe) for groupe in groupes)
+    console.print(
+        f"\n[bold green]Doublons détectés[/bold green]{cible} : "
+        f"[bold]{len(groupes)}[/bold] groupe(s), [bold]{nb_fichiers}[/bold] fichier(s).\n"
+    )
+
+    for index, groupe in enumerate(groupes, start=1):
+        try:
+            taille_str = _formater_taille(groupe[0].stat().st_size)
+        except OSError:
+            taille_str = "?"
+
+        table = Table(
+            title=f"Groupe {index} ({len(groupe)} fichiers — {taille_str})",
+            title_style="bold cyan",
+            show_lines=False,
+            header_style="bold white on blue",
+        )
+        table.add_column("Fichier", style="bold cyan", no_wrap=True)
+        table.add_column("Chemin complet", style="dim")
+
+        for chemin in groupe:
+            table.add_row(escape(chemin.name), escape(str(chemin)))
+
+        console.print(table)
+        console.print()
+
+
+def afficher_resultats_requete(
+    fichiers: set[Path] | list[Path],
+    requete: str,
+    dossier: Path | None = None,
+) -> None:
+    """Affiche les fichiers correspondant à une requête logique."""
+    cible = f" dans [bold]{escape(str(dossier))}[/bold]" if dossier else ""
+    liste_fichiers = sorted(fichiers)
+
+    if not liste_fichiers:
+        console.print(
+            f"[yellow]Aucun fichier ne correspond à la requête « {escape(requete)} »{cible}.[/yellow]"
+        )
+        return
+
+    console.print(
+        f"\n[bold green]Requête « {escape(requete)} »[/bold green]{cible} : "
+        f"[bold]{len(liste_fichiers)}[/bold] fichier(s) trouvé(s).\n"
+    )
+
+    table = Table(show_lines=False, header_style="bold white on blue")
+    table.add_column("Fichier", style="bold cyan", no_wrap=True)
+    table.add_column("Dossier", style="dim")
+    table.add_column("Taille", justify="right", style="green")
+    table.add_column("Modifié le", justify="right", style="magenta")
+
+    for fichier in liste_fichiers:
+        try:
+            infos = fichier.stat()
+            taille = _formater_taille(infos.st_size)
+            date_modif = datetime.fromtimestamp(infos.st_mtime).strftime("%Y-%m-%d %H:%M")
+        except OSError:
+            taille = "?"
+            date_modif = "?"
+
+        table.add_row(escape(fichier.name), escape(str(fichier.parent)), taille, date_modif)
+
+    console.print(table)
+
+
+def afficher_stats(stats: Statistiques, dossier: Path | None = None) -> None:
+    """Affiche les statistiques d'un ensemble de fichiers avec Rich."""
+    cible = f" de [bold]{escape(str(dossier))}[/bold]" if dossier else ""
+
+    if stats.nombre_fichiers == 0:
+        console.print(f"[yellow]Statistiques{cible} : 0 fichier.[/yellow]")
+        return
+
+    taille_totale_str = _formater_taille(stats.taille_totale)
+    console.print(
+        f"\n[bold green]Statistiques{cible} :[/bold green] "
+        f"[bold]{stats.nombre_fichiers}[/bold] fichier(s), "
+        f"[bold]{taille_totale_str}[/bold] au total.\n"
+    )
+
+    # Par extension (histogramme proportionnel)
+    if stats.par_extension:
+        console.print("[bold blue]Par extension[/bold blue]")
+        largeur_max = 30
+        max_compte = max(stats.par_extension.values())
+
+        for ext, compte in stats.par_extension.most_common():
+            nb_blocs = max(1, round(compte * largeur_max / max_compte)) if max_compte > 0 else 0
+            barre = "█" * nb_blocs
+            taille_ext_str = _formater_taille(stats.taille_par_extension[ext])
+            # On aligne d'abord (:<18), puis on échappe : escape ajoute un « \ »
+            # que Rich retire à l'affichage, la largeur visible reste juste.
+            console.print(
+                f"  {escape(f'{ext:<18}')} [magenta]{barre:<30}[/magenta]  "
+                f"{compte:>4} fichier(s)   {taille_ext_str}"
+            )
+        console.print()
+
+    # Les plus gros fichiers
+    if stats.plus_gros:
+        console.print("[bold blue]Les plus gros fichiers[/bold blue]")
+        for rang, (chemin, taille) in enumerate(stats.plus_gros, start=1):
+            console.print(f"  {rang}. {escape(chemin.name)}   {_formater_taille(taille)}")
+        console.print()
+
+    # À signaler
+    console.print("[bold blue]À signaler[/bold blue]")
+    recent_str = "aucun"
+    if stats.plus_recent is not None:
+        recent_chemin, recent_ts = stats.plus_recent
+        date_recente = datetime.fromtimestamp(recent_ts).strftime("%Y-%m-%d %H:%M")
+        recent_str = f"{escape(recent_chemin.name)} ({date_recente})"
+
+    console.print(
+        f"  Fichiers vides : [bold]{stats.fichiers_vides}[/bold]    "
+        f"Plus récent : [bold]{recent_str}[/bold]"
+    )

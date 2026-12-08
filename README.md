@@ -50,6 +50,23 @@ Exemples :
     python scanner.py exemples --nom cours
     python scanner.py exemples --taille-min 100 --apres 2026-01-01
 
+### Requêtes, doublons, statistiques
+
+    python scanner.py exemples --requete "python ET (liste OU pointeur)"
+    python scanner.py exemples --requete "python ET NON pointeur"
+    python scanner.py exemples --doublons
+    python scanner.py exemples --stats --extension .txt
+
+- `--requete` : recherche dans le contenu avec `ET`, `OU`, `NON` (en majuscules)
+  et des parenthèses. Priorité : `NON`, puis `ET`, puis `OU`.
+- `--doublons` : fichiers au contenu identique (même taille, puis même empreinte SHA-256).
+- `--stats` : nombre de fichiers, taille totale, répartition par extension,
+  plus gros fichiers, fichiers vides, fichier le plus récent.
+
+`--contenu`, `--requete`, `--doublons` et `--stats` s'excluent : un seul à la fois.
+Les filtres (`--extension`, `--nom`, `--taille-*`, `--apres`, `--avant`) s'appliquent
+avant, sur les fichiers concernés.
+
 ### Index
 
 Pour aller plus vite sur un gros dossier, on peut construire un index une fois :
@@ -59,8 +76,9 @@ Pour aller plus vite sur un gros dossier, on peut construire un index une fois :
 
 L'index est rangé dans `index/`, à la racine du projet (un fichier JSON par dossier,
 `<nom du dossier>_<6 caractères du md5 du chemin>.json`), jamais dans le dossier indexé.
-Ensuite, les recherches par extension, taille et date l'utilisent automatiquement ;
-`--nom` et `--contenu` ne l'utilisent pas encore. La dernière ligne indique la méthode
+Ensuite, les recherches par extension, taille et date l'utilisent automatiquement,
+ainsi que `--stats` et `--doublons` (pour obtenir la liste des fichiers) ;
+`--nom`, `--contenu` et `--requete` ne l'utilisent pas encore. La dernière ligne indique la méthode
 et le temps, par exemple « 3 fichier(s) trouvé(s) (via l'index, 0,01 s) »
 (hors terminal, cette ligne part sur la sortie d'erreur).
 

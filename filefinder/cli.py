@@ -6,8 +6,15 @@ import time
 from datetime import date, datetime
 from pathlib import Path
 
-from filefinder.affichage import afficher_fichiers, afficher_resultats_contenu
+from filefinder.affichage import (
+    afficher_doublons,
+    afficher_fichiers,
+    afficher_resultats_contenu,
+    afficher_resultats_requete,
+    afficher_stats,
+)
 from filefinder.contenu import rechercher_contenu
+from filefinder.doublons import trouver_doublons
 from filefinder.filtres import (
     FiltreDate,
     FiltreExtension,
@@ -17,6 +24,8 @@ from filefinder.filtres import (
 )
 from filefinder.index import MoteurIndex, stockage
 from filefinder.parcours import scanner_dossier
+from filefinder.requetes import executer_requete
+from filefinder.stats import calculer_stats
 
 
 def lire_date(texte: str) -> date:
@@ -67,6 +76,59 @@ def afficher_bilan(nombre: int, via_index: bool, duree: float, terminal: bool) -
     print(texte, file=sys.stdout if terminal else sys.stderr)
 
 
+def chercher_mot(mot: str, fichiers: list[Path]) -> set[Path]:
+    """Fichiers dont le contenu contient le mot.
+
+    Recherche directe dans les fichiers pour l'instant ; sera branchée
+    plus tard sur l'index SQLite FTS5.
+    """
+    return {resultat.chemin for resultat in rechercher_contenu(fichiers, mot)}
+
+
+def lancer_requete(requete: str, fichiers: list[Path], dossier: Path, terminal: bool) -> int:
+    """--requete : évalue la requête logique ; renvoie le nombre de fichiers trouvés.
+
+    Lève ValueError si la requête est mal formée.
+    """
+    # executer_requete attend une fonction qui ne prend que le mot :
+    # le lambda fixe la liste des fichiers dans laquelle chercher.
+    correspondances = executer_requete(
+        requete, fichiers, lambda mot: chercher_mot(mot, fichiers)
+    )
+    if terminal:
+        afficher_resultats_requete(correspondances, requete, dossier)
+    else:
+        for chemin in sorted(correspondances):
+            print(chemin)
+    return len(correspondances)
+
+
+def lancer_doublons(fichiers: list[Path], dossier: Path, terminal: bool) -> int:
+    """--doublons : affiche les groupes de copies ; renvoie le nombre de fichiers en double."""
+    groupes = trouver_doublons(fichiers)
+    if terminal:
+        afficher_doublons(groupes, dossier)
+    else:
+        for groupe in groupes:
+            for fichier in groupe:
+                print(fichier)
+    return sum(len(groupe) for groupe in groupes)
+
+
+def lancer_stats(fichiers: list[Path], dossier: Path, terminal: bool) -> int:
+    """--stats : affiche les statistiques ; renvoie le nombre de fichiers analysés."""
+    stats = calculer_stats(fichiers)
+    if terminal:
+        afficher_stats(stats, dossier)
+    else:
+        print(
+            f"fichiers={stats.nombre_fichiers} "
+            f"taille_totale={stats.taille_totale} "
+            f"vides={stats.fichiers_vides}"
+        )
+    return stats.nombre_fichiers
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Rechercher des fichiers"
@@ -109,10 +171,27 @@ def main():
         "--avant",
         help="Modifié ce jour-là ou avant, format AAAA-MM-JJ",
     )
-    parser.add_argument(
+    # Un seul mode à la fois : contenu, requête, doublons ou statistiques.
+    groupe_mode = parser.add_mutually_exclusive_group()
+    groupe_mode.add_argument(
         "--contenu",
         metavar="TEXTE",
         help="Texte à rechercher à l'intérieur des fichiers (.txt, .pdf)",
+    )
+    groupe_mode.add_argument(
+        "--requete",
+        metavar="EXPR",
+        help="Requête logique sur le contenu, ex. : python ET (liste OU NON pointeur)",
+    )
+    groupe_mode.add_argument(
+        "--doublons",
+        action="store_true",
+        help="Rechercher les fichiers ayant exactement le même contenu",
+    )
+    groupe_mode.add_argument(
+        "--stats",
+        action="store_true",
+        help="Afficher les statistiques des fichiers filtrés",
     )
     # On ne peut pas demander les deux à la fois.
     groupe_index = parser.add_mutually_exclusive_group()
@@ -135,6 +214,9 @@ def main():
     # Un texte vide serait trouvé dans toutes les lignes.
     if args.contenu is not None and not args.contenu.strip():
         parser.error("--contenu ne peut pas être vide")
+
+    if args.requete is not None and not args.requete.strip():
+        parser.error("--requete ne peut pas être vide")
 
     if not args.dossier.is_dir():
         parser.error(f"Dossier introuvable ou invalide : {args.dossier}")
@@ -165,8 +247,14 @@ def main():
         parser.error(str(erreur))
 
     # L'index ne connaît que l'extension, la taille et la date :
-    # --nom et --contenu gardent l'ancienne méthode pour l'instant.
-    via_index = not args.nom and args.contenu is None and stockage.index_existe(args.dossier)
+    # --nom, --contenu et --requete gardent l'ancienne méthode pour l'instant.
+    # --stats et --doublons, eux, peuvent recevoir la liste filtrée par l'index.
+    via_index = (
+        not args.nom
+        and args.contenu is None
+        and args.requete is None
+        and stockage.index_existe(args.dossier)
+    )
 
     debut = time.perf_counter()  # le chargement du JSON compte dans le temps
 
@@ -191,6 +279,24 @@ def main():
 
     # Hors terminal (redirection, tube, tests), on garde un chemin par ligne.
     terminal = sys.stdout.isatty()
+
+    if args.stats:
+        nombre = lancer_stats(fichiers, args.dossier, terminal)
+        afficher_bilan(nombre, via_index, time.perf_counter() - debut, terminal)
+        return
+
+    if args.doublons:
+        nombre = lancer_doublons(fichiers, args.dossier, terminal)
+        afficher_bilan(nombre, via_index, time.perf_counter() - debut, terminal)
+        return
+
+    if args.requete is not None:
+        try:
+            nombre = lancer_requete(args.requete, fichiers, args.dossier, terminal)
+        except ValueError as erreur:
+            parser.error(str(erreur))
+        afficher_bilan(nombre, via_index, time.perf_counter() - debut, terminal)
+        return
 
     if args.contenu is not None:
         # Les filtres d'abord, puis la recherche dans les fichiers restants.
