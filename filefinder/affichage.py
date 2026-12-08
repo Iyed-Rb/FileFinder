@@ -11,7 +11,11 @@ from rich.table import Table
 from rich.text import Text
 
 from filefinder.modeles import Fragment, Resultat
+from filefinder.normalisation import Normalisateur
 from filefinder.stats import Statistiques
+
+# Créé une fois : sert au surlignage sans majuscules ni accents.
+normalisateur = Normalisateur()
 
 # escape() : un texte tapé par l'utilisateur ou un nom de fichier peut contenir
 # des crochets ("[/x]", "notes[1].txt") que Rich prendrait pour du style,
@@ -45,7 +49,45 @@ def _formater_position(fragment: Fragment) -> str:
 
 
 def _surligner_terme(texte: str, terme: str) -> Text:
-    """Met en évidence toutes les occurrences du terme recherché sans casser la casse."""
+    """Surligne le terme dans la ligne, sans tenir compte des majuscules ni des accents.
+
+    On cherche dans la ligne normalisée (« ete » trouve « Été ») et on surligne
+    la même position dans la ligne d'origine, qui garde ses accents.
+    """
+    ligne = normalisateur.normaliser(texte)
+    cherche = normalisateur.normaliser(terme)
+
+    if not cherche:
+        return Text(texte)
+
+    if len(ligne) != len(texte):
+        # ß -> ss, ﬁ -> fi, accent déjà séparé de sa lettre (NFD) : les positions
+        # ne correspondent plus, on revient à l'ancienne méthode pour cette ligne...
+        if len(texte.casefold()) == len(texte):
+            return _surligner_terme_casefold(texte, terme)
+        # ... sauf si casefold change lui aussi la longueur (ß, ﬁ) : aucune position
+        # n'est sûre, on affiche la ligne sans surligner plutôt qu'au mauvais endroit.
+        return Text(texte)
+
+    # Même longueur : chaque caractère d'origine (é) a donné un seul caractère (e),
+    # donc une position trouvée dans « ligne » est la même dans « texte ».
+    resultat = Text()
+    index = 0
+    longueur = len(cherche)
+    while index < len(texte):
+        trouve = ligne.find(cherche, index)
+        if trouve == -1:
+            resultat.append(texte[index:])
+            break
+        resultat.append(texte[index:trouve])
+        resultat.append(texte[trouve : trouve + longueur], style="bold black on yellow")
+        index = trouve + longueur
+
+    return resultat
+
+
+def _surligner_terme_casefold(texte: str, terme: str) -> Text:
+    """Ancienne méthode : majuscules ignorées, accents comptés (positions toujours sûres)."""
     resultat = Text()
     texte_min = texte.casefold()
     terme_min = terme.casefold()

@@ -5,6 +5,10 @@ from datetime import date
 from pathlib import Path
 
 from filefinder.motifs import correspond
+from filefinder.normalisation import Normalisateur
+
+# Créé une fois : « resume » trouve « Résumé.pdf » (sans majuscules ni accents).
+normalisateur = Normalisateur()
 
 
 class Filtre(ABC):
@@ -41,18 +45,20 @@ class FiltreExtension(Filtre):
 class FiltreNom(Filtre):
     """Texte contenu dans le nom du fichier, ou nom complet si exact=True.
 
+    Sans tenir compte des majuscules ni des accents (B3).
     Avec des jokers (* ou ?), le nom ENTIER doit correspondre au motif (B10) :
     « td_*.pdf » garde td_recursivite.pdf mais pas mon_td_1.pdf.
     """
 
     def __init__(self, nom: str, exact: bool = False):
-        self.nom = nom.casefold()
+        self.nom = normalisateur.normaliser(nom)
         self.exact = exact
 
     def accepte(self, chemin: Path) -> bool:
-        nom_fichier = chemin.name.casefold()
+        nom_fichier = normalisateur.normaliser(chemin.name)
 
-        # correspond respecte la casse : les deux côtés sont déjà en casefold.
+        # correspond respecte la casse : les deux côtés sont déjà normalisés
+        # (minuscules, sans accents).
         if "*" in self.nom or "?" in self.nom:
             return correspond(nom_fichier, self.nom)
 

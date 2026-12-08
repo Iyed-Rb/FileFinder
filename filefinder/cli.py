@@ -14,7 +14,7 @@ from filefinder.affichage import (
     afficher_resultats_requete,
     afficher_stats,
 )
-from filefinder.contenu import rechercher_contenu
+from filefinder.contenu import rechercher_contenu, vocabulaire
 from filefinder.doublons import trouver_doublons
 from filefinder.filtres import (
     FiltreDate,
@@ -29,6 +29,10 @@ from filefinder.motifs import compiler_regex, rechercher_regex
 from filefinder.parcours import scanner_dossier
 from filefinder.requetes import executer_requete
 from filefinder.stats import calculer_stats
+from filefinder.suggestions import Suggestion
+
+# Créé une fois : propose un mot proche quand --contenu ne trouve rien (B5).
+suggesteur = Suggestion()
 
 
 def lire_date(texte: str) -> date:
@@ -76,6 +80,12 @@ def afficher_bilan(nombre: int, via_index: bool, duree: float, terminal: bool) -
     methode = "via l'index" if via_index else "sans index"
     secondes = f"{duree:.2f}".replace(".", ",")  # virgule décimale
     texte = f"{nombre} fichier(s) trouvé(s) ({methode}, {secondes} s)"
+    print(texte, file=sys.stdout if terminal else sys.stderr)
+
+
+def afficher_suggestion(suggestion: str, terminal: bool) -> None:
+    """« Vouliez-vous dire » ; hors terminal sur stderr, comme le bilan."""
+    texte = f"Vouliez-vous dire : « {suggestion} » ?"
     print(texte, file=sys.stdout if terminal else sys.stderr)
 
 
@@ -345,12 +355,19 @@ def main():
     if args.contenu is not None:
         # Les filtres d'abord, puis la recherche dans les fichiers restants.
         resultats = rechercher_contenu(fichiers, args.contenu)
+        suggestion = None
+        if not resultats:
+            # TEMPORAIRE : le vocabulaire vient des fichiers filtrés, relus ici ;
+            # l'index FTS5 fournira ce vocabulaire. Pas de relance automatique.
+            suggestion = suggesteur.suggerer(args.contenu, vocabulaire(fichiers))
         duree = time.perf_counter() - debut
         if terminal:
             afficher_resultats_contenu(resultats, args.contenu, args.dossier)
         else:
             for resultat in resultats:
                 print(resultat.chemin)
+        if suggestion is not None:
+            afficher_suggestion(suggestion, terminal)
         afficher_bilan(len(resultats), via_index, duree, terminal)
         return
 
