@@ -18,17 +18,8 @@ from rich.markup import escape
 from rich.panel import Panel
 
 from filefinder import affichage
-from filefinder.filtres import (
-    FiltreDate,
-    FiltreExtension,
-    FiltreNom,
-    FiltreTaille,
-    appliquer_filtres,
-)
+from filefinder.filtres import FiltreDate, FiltreExtension, FiltreTaille
 from filefinder.index import index_contenu, stockage
-from filefinder.motifs import compiler_regex, rechercher_regex
-from filefinder.parcours import scanner_dossier
-from filefinder.stats import calculer_stats
 
 Lecture = Callable[[str], str]
 
@@ -151,10 +142,8 @@ def _convertir_extensions(texte: str) -> list[str]:
 
 def _action_nom(etat: dict, lire: Lecture) -> None:
     texte = _demander_texte(lire, "Nom à chercher (jokers * et ? acceptés) : ")
-    if not texte:
-        return
-    fichiers = appliquer_filtres(scanner_dossier(etat["dossier"]), [FiltreNom(texte)])
-    affichage.afficher_fichiers(fichiers, etat["dossier"])
+    if texte:
+        _lancer_cli(etat, ["--nom", texte])
 
 
 def _action_contenu(etat: dict, lire: Lecture) -> None:
@@ -165,15 +154,8 @@ def _action_contenu(etat: dict, lire: Lecture) -> None:
 
 def _action_regex(etat: dict, lire: Lecture) -> None:
     motif = _demander_texte(lire, "Expression régulière : ")
-    if not motif:
-        return
-    try:
-        regex = compiler_regex(motif)
-    except ValueError as erreur:
-        _erreur(str(erreur))
-        return
-    resultats = rechercher_regex(scanner_dossier(etat["dossier"]), regex)
-    affichage.afficher_resultats_contenu(resultats, motif, etat["dossier"], regex=regex)
+    if motif:
+        _lancer_cli(etat, ["--regex", motif])  # une regex invalide est refusée par cli
 
 
 def _action_filtrer(etat: dict, lire: Lecture) -> None:
@@ -184,25 +166,36 @@ def _action_filtrer(etat: dict, lire: Lecture) -> None:
     apres = _demander_optionnel(lire, "Modifié à partir du (AAAA-MM-JJ) : ", _convertir_date)
     avant = _demander_optionnel(lire, "Modifié jusqu'au (AAAA-MM-JJ) : ", _convertir_date)
 
-    filtres = []
+    # Mêmes contrôles qu'avant : créer les filtres vérifie les bornes.
     try:
         if extensions:
-            filtres.append(FiltreExtension(extensions))
+            FiltreExtension(extensions)
         if taille_min is not None or taille_max is not None:
-            filtres.append(FiltreTaille(taille_min, taille_max))
+            FiltreTaille(taille_min, taille_max)
         if apres is not None or avant is not None:
-            filtres.append(FiltreDate(apres, avant))
+            FiltreDate(apres, avant)
     except ValueError as erreur:  # par exemple : minimum plus grand que le maximum
         _erreur(str(erreur))
         return
 
-    fichiers = appliquer_filtres(scanner_dossier(etat["dossier"]), filtres)
-    affichage.afficher_fichiers(fichiers, etat["dossier"])
+    # Les critères deviennent des options de la ligne de commande.
+    # Aucun critère : options vide, donc tous les fichiers du dossier.
+    options = []
+    if extensions:
+        options += ["--extension", *extensions]
+    if taille_min is not None:
+        options += ["--taille-min", str(taille_min)]
+    if taille_max is not None:
+        options += ["--taille-max", str(taille_max)]
+    if apres is not None:
+        options += ["--apres", apres.isoformat()]  # AAAA-MM-JJ
+    if avant is not None:
+        options += ["--avant", avant.isoformat()]
+    _lancer_cli(etat, options)
 
 
 def _action_stats(etat: dict, lire: Lecture) -> None:
-    statistiques = calculer_stats(scanner_dossier(etat["dossier"]))
-    affichage.afficher_stats(statistiques, etat["dossier"])
+    _lancer_cli(etat, ["--stats"])
 
 
 def _action_dossier(etat: dict, lire: Lecture) -> None:

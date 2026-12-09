@@ -10,7 +10,7 @@ import pytest
 from rich.console import Console
 
 import filefinder.affichage as affichage
-from filefinder import menu
+from filefinder import cli, menu
 from filefinder.index import stockage
 from filefinder.menu import ecrire_config, lancer_menu, lire_config, traiter_choix
 
@@ -197,9 +197,10 @@ def test_dernier_dossier_est_repris(tmp_path, sortie):
 # --- actions ---------------------------------------------------------------------
 
 
-def test_recherche_par_nom_avec_jokers(etat, sortie):
+def test_recherche_par_nom_avec_jokers(etat, sortie, capsys):
+    # Les entrées passent par la ligne de commande : hors terminal, un chemin par ligne.
     traiter_choix("1", etat, clavier("td_*.txt"))
-    texte = sortie.export_text()
+    texte = capsys.readouterr().out
 
     assert "td_recursivite.txt" in texte
     assert "cours_python.txt" not in texte
@@ -214,18 +215,18 @@ def test_recherche_dans_le_contenu(etat, sortie, capsys):
     assert "td_recursivite.txt" not in texte
 
 
-def test_recherche_par_regex(etat, sortie):
+def test_recherche_par_regex(etat, sortie, capsys):
     traiter_choix("5", etat, clavier(r"Exercice \d"))
-    texte = sortie.export_text()
+    texte = capsys.readouterr().out
 
     assert "td_recursivite.txt" in texte
-    assert "2 passage(s)" in texte
+    assert "cours_python.txt" not in texte
 
 
-def test_regex_invalide_affiche_un_message_sans_planter(etat, sortie):
-    traiter_choix("5", etat, clavier("fact("))
+def test_regex_invalide_affiche_un_message_sans_planter(etat, sortie, capsys):
+    traiter_choix("5", etat, clavier("fact("))  # erreur de cli : sur stderr, pas de plantage
 
-    assert "parenthèse non fermée" in sortie.export_text()
+    assert "parenthèse non fermée" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("choix", ["1", "2", "5", "10"])
@@ -235,20 +236,20 @@ def test_saisie_vide_retourne_au_menu(etat, sortie, choix):
     assert "Saisie vide" in sortie.export_text()
 
 
-def test_filtrer_par_extension_et_taille(etat, sortie):
+def test_filtrer_par_extension_et_taille(etat, sortie, capsys):
     # extension, taille min, taille max, date après, date avant
     traiter_choix("6", etat, clavier(".pdf .txt", "100", "", "", ""))
-    texte = sortie.export_text()
+    texte = capsys.readouterr().out
 
     assert "vieux.pdf" in texte
     assert "cours_python.txt" not in texte  # trop petit
 
 
-def test_filtrer_redemande_les_saisies_invalides(etat, sortie):
+def test_filtrer_redemande_les_saisies_invalides(etat, sortie, capsys):
     # extension, puis taille min (« abc » et « -5 » refusées, « 100 » acceptée), taille max,
     # date après (« 2026-13-01 » refusée, « 2000-01-01 » acceptée), date avant.
     traiter_choix("6", etat, clavier("", "abc", "-5", "100", "", "2026-13-01", "2000-01-01", ""))
-    texte = sortie.export_text()
+    texte = capsys.readouterr().out  # messages du menu et chemins trouvés
 
     assert "Taille invalide : abc" in texte
     assert "positive ou nulle" in texte
@@ -274,17 +275,10 @@ def test_changer_de_dossier_memorise_le_choix(etat, sortie, tmp_path):
     assert lire_config(etat["chemin_config"])["dernier_dossier"] == str(nouveau)
 
 
-def test_statistiques_branchees_quand_elles_existent(etat, sortie, monkeypatch):
-    appels = []
-    monkeypatch.setattr(menu, "calculer_stats", lambda fichiers: ("stats", len(fichiers)))
-    monkeypatch.setattr(
-        affichage, "afficher_stats", lambda stats, dossier=None: appels.append((stats, dossier)),
-        raising=False,
-    )
-
+def test_statistiques_branchees_quand_elles_existent(etat, sortie, capsys):
     traiter_choix("8", etat, clavier())
 
-    assert appels == [(("stats", 3), etat["dossier"])]
+    assert "fichiers=3" in capsys.readouterr().out  # les 3 fichiers du dossier
 
 
 def test_mettre_a_jour_l_index(etat, sortie, capsys, tmp_path, monkeypatch):
@@ -301,8 +295,8 @@ def test_dossier_disparu_ne_fait_pas_planter(etat, sortie, monkeypatch):
     def en_panne(dossier):
         raise OSError("Permission refusée")
 
-    monkeypatch.setattr(menu, "scanner_dossier", en_panne)
+    monkeypatch.setattr(cli, "scanner_dossier", en_panne)
 
-    traiter_choix("1", etat, clavier("td"))  # recherche par nom : utilise scanner_dossier
+    traiter_choix("1", etat, clavier("td"))  # la recherche par nom parcourt le dossier
 
     assert "Permission refusée" in sortie.export_text()
