@@ -205,9 +205,10 @@ def test_recherche_par_nom_avec_jokers(etat, sortie):
     assert "cours_python.txt" not in texte
 
 
-def test_recherche_dans_le_contenu(etat, sortie):
+def test_recherche_dans_le_contenu(etat, sortie, capsys):
+    # L'entrée 2 passe par la ligne de commande : hors terminal, un chemin par ligne.
     traiter_choix("2", etat, clavier("python"))
-    texte = sortie.export_text()
+    texte = capsys.readouterr().out
 
     assert "cours_python.txt" in texte
     assert "td_recursivite.txt" not in texte
@@ -302,6 +303,6 @@ def test_dossier_disparu_ne_fait_pas_planter(etat, sortie, monkeypatch):
 
     monkeypatch.setattr(menu, "scanner_dossier", en_panne)
 
-    traiter_choix("2", etat, clavier("python"))
+    traiter_choix("1", etat, clavier("td"))  # recherche par nom : utilise scanner_dossier
 
     assert "Permission refusée" in sortie.export_text()

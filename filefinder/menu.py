@@ -18,7 +18,6 @@ from rich.markup import escape
 from rich.panel import Panel
 
 from filefinder import affichage
-from filefinder.contenu import rechercher_contenu
 from filefinder.filtres import (
     FiltreDate,
     FiltreExtension,
@@ -160,10 +159,8 @@ def _action_nom(etat: dict, lire: Lecture) -> None:
 
 def _action_contenu(etat: dict, lire: Lecture) -> None:
     texte = _demander_texte(lire, "Texte à chercher : ")
-    if not texte:
-        return
-    resultats = rechercher_contenu(scanner_dossier(etat["dossier"]), texte)
-    affichage.afficher_resultats_contenu(resultats, texte, etat["dossier"])
+    if texte:
+        _lancer_cli(etat, ["--contenu", texte])
 
 
 def _action_regex(etat: dict, lire: Lecture) -> None:
