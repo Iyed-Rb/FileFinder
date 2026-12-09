@@ -45,8 +45,8 @@ class FiltreExtension(Filtre):
 class FiltreNom(Filtre):
     """Texte contenu dans le nom du fichier, ou nom complet si exact=True.
 
-    Sans tenir compte des majuscules ni des accents (B3).
-    Avec des jokers (* ou ?), le nom ENTIER doit correspondre au motif (B10) :
+    Sans tenir compte des majuscules ni des accents.
+    Avec des jokers (* ou ?), le nom ENTIER doit correspondre au motif :
     « td_*.pdf » garde td_recursivite.pdf mais pas mon_td_1.pdf.
     """
 

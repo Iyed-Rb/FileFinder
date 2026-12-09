@@ -3,4 +3,5 @@ __pycache__/
 filefinder.egg-info/
 .pytest_cache/
 CLAUDE.md
-.claude/index/
+.claude/
+index/

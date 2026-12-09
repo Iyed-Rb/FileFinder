@@ -8,7 +8,6 @@ Pour les tests, deux choses sont injectables : le chemin du fichier de config et
 fonction qui lit au clavier (`lire`, par défaut input).
 """
 
-import importlib
 import json
 import shlex
 from collections.abc import Callable
@@ -30,11 +29,9 @@ from filefinder.filtres import (
 from filefinder.index import index_contenu, stockage
 from filefinder.motifs import compiler_regex, rechercher_regex
 from filefinder.parcours import scanner_dossier
+from filefinder.stats import calculer_stats
 
 Lecture = Callable[[str], str]
-
-# Entrée sur laquelle on ne peut pas agir : le texte est affiché en gris.
-BIENTOT = "(bientôt)"
 
 TUTORIEL = (
     "FileFinder cherche des fichiers dans un dossier et ses sous-dossiers.\n"
@@ -206,21 +203,7 @@ def _action_filtrer(etat: dict, lire: Lecture) -> None:
     affichage.afficher_fichiers(fichiers, etat["dossier"])
 
 
-def _stats_disponibles() -> bool:
-    """Vrai quand les statistiques (lot 1) sont présentes dans le projet."""
-    try:
-        stats = importlib.import_module("filefinder.stats")
-    except ImportError:
-        return False
-    return hasattr(stats, "calculer_stats") and hasattr(affichage, "afficher_stats")
-
-
 def _action_stats(etat: dict, lire: Lecture) -> None:
-    if not _stats_disponibles():
-        _dire("[dim]Les statistiques arrivent bientôt.[/dim]")
-        return
-    from filefinder.stats import calculer_stats
-
     statistiques = calculer_stats(scanner_dossier(etat["dossier"]))
     affichage.afficher_stats(statistiques, etat["dossier"])
 
@@ -315,10 +298,8 @@ ACTIONS: dict[str, tuple[str, Callable[[dict, Lecture], None]]] = {
 
 
 def _libelle(numero: str) -> str:
-    """Libellé affiché, grisé avec « (bientôt) » si la fonctionnalité n'existe pas encore."""
+    """Libellé affiché dans le menu : « 1. Rechercher par nom… »."""
     libelle = ACTIONS[numero][0]
-    if ACTIONS[numero][1] is _action_stats and not _stats_disponibles():
-        return f"[dim]{numero}. {libelle} {BIENTOT}[/dim]"
     return f"[bold]{numero}.[/bold] {libelle}"
 
 

@@ -1,4 +1,4 @@
-"""Suggestions « Vouliez-vous dire » (B5) : le mot le plus proche par distance de Levenshtein."""
+"""Suggestions « Vouliez-vous dire » : le mot le plus proche par distance de Levenshtein."""
 
 from filefinder.normalisation import Normalisateur
 

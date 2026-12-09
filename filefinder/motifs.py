@@ -1,4 +1,4 @@
-"""Recherche par motif : jokers dans les noms (B10) et expressions régulières (B8)."""
+"""Recherche par motif : jokers dans les noms et expressions régulières."""
 
 import re
 from pathlib import Path
@@ -8,7 +8,7 @@ from filefinder.lecteurs import Lecteur, LecteurDocx, LecteurExcel, LecteurPdf, 
 from filefinder.modeles import Resultat
 
 
-# --- B10 : jokers * et ? dans les noms ---------------------------------------
+# --- Jokers * et ? dans les noms ---------------------------------------------
 
 
 def correspond(nom: str, motif: str) -> bool:
@@ -49,7 +49,7 @@ def correspond(nom: str, motif: str) -> bool:
     return j == len(motif)
 
 
-# --- B8 : expressions régulières ---------------------------------------------
+# --- Expressions régulières --------------------------------------------------
 
 # Traduction des messages de Python (en anglais) les plus courants.
 _MESSAGES_REGEX = (

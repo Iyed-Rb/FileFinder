@@ -45,7 +45,7 @@ from filefinder.requetes import Mot, Noeud, Non, decouper_requete, executer_requ
 from filefinder.stats import calculer_stats
 from filefinder.suggestions import Suggestion
 
-# Créé une fois : propose un mot proche quand --contenu ne trouve rien (B5).
+# Créé une fois : propose un mot proche quand --contenu ne trouve rien.
 suggesteur = Suggestion()
 
 
@@ -280,7 +280,7 @@ def main(argv: list[str] | None = None):
     if argv is None:
         argv = sys.argv[1:]
 
-    # Sans aucun argument : le menu interactif (B2) au lieu des options.
+    # Sans aucun argument : le menu interactif au lieu des options.
     if not argv:
         lancer_menu()
         return

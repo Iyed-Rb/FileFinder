@@ -4,8 +4,6 @@ Rien n'est écrit dans le vrai dossier personnel : le chemin de la config est
 toujours donné en paramètre (tmp_path), et le clavier est remplacé par une liste.
 """
 
-import sys
-import types
 from pathlib import Path
 
 import pytest
@@ -275,19 +273,9 @@ def test_changer_de_dossier_memorise_le_choix(etat, sortie, tmp_path):
     assert lire_config(etat["chemin_config"])["dernier_dossier"] == str(nouveau)
 
 
-def test_statistiques_bientot_tant_que_le_lot_1_est_absent(etat, sortie, monkeypatch):
-    monkeypatch.setattr(menu, "_stats_disponibles", lambda: False)
-
-    traiter_choix("8", etat, clavier())
-
-    assert "arrivent bientôt" in sortie.export_text()
-
-
 def test_statistiques_branchees_quand_elles_existent(etat, sortie, monkeypatch):
     appels = []
-    faux = types.ModuleType("filefinder.stats")
-    faux.calculer_stats = lambda fichiers: ("stats", len(fichiers))
-    monkeypatch.setitem(sys.modules, "filefinder.stats", faux)
+    monkeypatch.setattr(menu, "calculer_stats", lambda fichiers: ("stats", len(fichiers)))
     monkeypatch.setattr(
         affichage, "afficher_stats", lambda stats, dossier=None: appels.append((stats, dossier)),
         raising=False,

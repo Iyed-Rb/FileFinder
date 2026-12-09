@@ -1,4 +1,4 @@
-"""Normalisation du texte (B3) : minuscules et sans accents, pour comparer « Élève » et « eleve »."""
+"""Normalisation du texte : minuscules et sans accents, pour comparer « Élève » et « eleve »."""
 
 import unicodedata
 
