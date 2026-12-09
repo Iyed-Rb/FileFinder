@@ -275,17 +275,20 @@ Le dossier `exemples/` sert à essayer toutes les recherches :
 
 ## 8. Limites et pistes d'amélioration
 
-- **Mise à jour de l'index manuelle** : si des fichiers sont ajoutés,
-  modifiés ou supprimés, il faut relancer `--reindexer` (ou l'entrée 11
-  du menu). Une mise à jour automatique (comparer les dates de
-  modification et relire seulement les fichiers changés) n'est pas faite.
+Limites actuelles, et pistes d'amélioration pour le futur :
+
+- **Mise à jour automatique de l'index** : aujourd'hui, si des fichiers
+  sont ajoutés, modifiés ou supprimés, il faut relancer `--reindexer`
+  (ou l'entrée 11 du menu). Piste : comparer les dates de modification
+  et relire seulement les fichiers changés.
 - **Chemins Windows** : sous WSL, un chemin comme `C:\Users\...` n'est
   pas converti automatiquement ; il faut écrire `/mnt/c/Users/...`.
-- **Dossier par défaut** : la ligne de commande demande toujours un
-  dossier ; le menu reprend le dernier dossier utilisé.
-- **Regex** : `--regex` n'utilise pas l'index et relit toujours les fichiers.
-- **Formats** : seuls .txt, .pdf, .docx et .xlsx sont lus ; les autres
-  fichiers sont trouvés par nom, extension, taille et date seulement.
+  Piste : convertir ces chemins automatiquement.
 - **Dossier par défaut** : la ligne de commande demande toujours un
   dossier ; au premier lancement, le menu utilise le dossier courant,
   puis il reprend le dernier dossier utilisé.
+- **Regex** : `--regex` n'utilise pas l'index et relit toujours les
+  fichiers, car l'index range des mots entiers et une regex peut
+  décrire n'importe quel motif.
+- **Formats** : seuls .txt, .pdf, .docx et .xlsx sont lus ; les autres
+  fichiers sont trouvés par nom, extension, taille et date seulement.

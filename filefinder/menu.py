@@ -1,8 +1,8 @@
 """Menu interactif et tutoriel : utiliser FileFinder sans connaître les options.
 
 Le menu ne recalcule rien : chaque action demande des informations avec input(),
-puis appelle les fonctions qui existent déjà (scanner_dossier, filtres, recherches,
-affichage). Les options en ligne de commande restent pour les utilisateurs pressés.
+puis lance la ligne de commande (cli.main) avec les options correspondantes.
+Les options en ligne de commande restent pour les utilisateurs pressés.
 
 Pour les tests, deux choses sont injectables : le chemin du fichier de config et la
 fonction qui lit au clavier (`lire`, par défaut input).
