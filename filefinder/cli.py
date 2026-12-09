@@ -331,7 +331,7 @@ def main(argv: list[str] | None = None):
     groupe_mode.add_argument(
         "--contenu",
         metavar="TEXTE",
-        help="Texte à rechercher à l'intérieur des fichiers (.txt, .pdf)",
+        help="Texte à rechercher à l'intérieur des fichiers (.txt, .pdf, .docx, .xlsx)",
     )
     groupe_mode.add_argument(
         "--requete",
