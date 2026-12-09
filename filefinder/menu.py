@@ -386,8 +386,16 @@ def lancer_menu(chemin_config: Path | None = None, lire: Lecture = input) -> Non
             _sauver_config(etat)
 
         while etat["continuer"]:
+            affichage.console.clear()  # écran propre avant le menu
             afficher_menu(etat["dossier"])
-            traiter_choix(lire("Votre choix : "), etat, lire)
+            choix = lire("Votre choix : ")
+            if choix.strip() != "0":  # après « Quitter », « Au revoir » doit rester visible
+                affichage.console.clear()
+            traiter_choix(choix, etat, lire)
+            if etat["continuer"]:
+                # Le résultat reste à l'écran jusqu'à ce que l'utilisateur appuie sur Entrée.
+                affichage.console.rule()
+                lire("Appuyez sur Entrée pour revenir au menu... ")
     except (KeyboardInterrupt, EOFError):
         _dire("")  # saut de ligne après ^C / ^D
 

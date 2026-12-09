@@ -94,7 +94,7 @@ def test_mode_libre_erreur_revient_au_menu(etat, sortie, capsys, tmp_path):
     chemin = tmp_path / "config.json"
     ecrire_config(chemin, {"tutoriel_vu": True, "dernier_dossier": str(etat["dossier"])})
 
-    lancer_menu(chemin, clavier("9", "--taille-min abc", "9", "--help", "0"))
+    lancer_menu(chemin, clavier("9", "--taille-min abc", "", "9", "--help", "", "0"))
 
     sorties = capsys.readouterr()
     assert "--taille-min" in sorties.err  # message d'argparse
